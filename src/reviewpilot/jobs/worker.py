@@ -31,6 +31,11 @@ class ReplyRevisionChanged(Exception):
     pass
 
 
+class ReviewDeferred(Exception):
+    def __init__(self, reason: str, delay: int):
+        self.reason, self.delay = reason, delay
+
+
 def retry_delay(error, attempts: int) -> float:
     delay = min(300, 2**attempts) + random.random()
     if isinstance(error, GitHubError):
@@ -448,7 +453,7 @@ class Worker:
 
         thread = threading.Thread(target=heartbeat, daemon=True)
         thread.start()
-        state, code, delay, refresh = "done", None, 0, False
+        state, code, delay, refresh, defer = "done", None, 0, False, False
         try:
             self._process(job)
         except Stale as error:
@@ -456,6 +461,8 @@ class Worker:
         except ReplyRevisionChanged:
             state = "retry" if job.attempts < MAX_ATTEMPTS else "dead"
             code = "reply_revision_changed"
+        except ReviewDeferred as error:
+            state, code, delay, defer = "retry", error.reason, error.delay, True
         except (GitHubError, PendingRemote) as error:
             retryable = not isinstance(error, GitHubError) or (
                 error.throttled or error.status == 0 or error.status >= 500
@@ -473,7 +480,7 @@ class Worker:
         if lost.is_set():
             return "lease_lost"
         try:
-            self.queue.finish(job, state, code, delay, refresh_pr=refresh)
+            self.queue.finish(job, state, code, delay, refresh_pr=refresh, defer=defer)
         except LeaseLost:
             return "lease_lost"
         return state

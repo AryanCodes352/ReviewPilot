@@ -53,7 +53,7 @@ def db(database_url):
         conn.execute(
             text(
                 "TRUNCATE publications, review_threads, pr_leases, jobs, deliveries, "
-                "pull_requests, repositories"
+                "pull_requests, repositories, calls, remote_quota, webhook_retries"
             )
         )
         conn.execute(

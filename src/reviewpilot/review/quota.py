@@ -5,6 +5,8 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+import sqlalchemy as sa
+
 from reviewpilot.review.provider import ModelRequest, Usage
 
 DAY = 86_400
@@ -124,9 +126,10 @@ class Quota:
                 (total, now),
             )
             return conn.execute(
-                "INSERT INTO calls (started, lease, input, output) VALUES (?, ?, ?, ?)",
+                "INSERT INTO calls (started, lease, input, output) "
+                "VALUES (?, ?, ?, ?) RETURNING id",
                 (now, now + LEASE, needed_input, needed_output),
-            ).lastrowid
+            ).fetchone()[0]
 
     @staticmethod
     def _usage(conn, cutoff):
@@ -177,3 +180,24 @@ class Quota:
             "remaining = excluded.remaining, reset = excluded.reset",
             (name, remaining, reset),
         )
+
+
+class PostgresQuota(Quota):
+    """Use the same quota decisions with a durable, shared PostgreSQL ledger."""
+
+    def __init__(self, engine, limits: Limits = Limits(), *, clock=time.time):
+        self.engine, self.limits, self.clock = engine, limits, clock
+
+    @contextmanager
+    def _transaction(self):
+        with self.engine.begin() as connection:
+            connection.execute(sa.text("SELECT pg_advisory_xact_lock(731255640, 1)"))
+            yield _PostgresParameters(connection)
+
+
+class _PostgresParameters:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, statement, parameters):
+        return self.connection.exec_driver_sql(statement.replace("?", "%s"), parameters)

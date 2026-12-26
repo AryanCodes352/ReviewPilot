@@ -1,0 +1,29 @@
+name: Recover sandbox webhook deliveries
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: reviewpilot-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ vars.REVIEWPILOT_RECOVERY_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request durable recovery
+        env:
+          RECOVERY_URL: ${{ vars.REVIEWPILOT_RECOVERY_URL }}
+          RECOVERY_TOKEN: ${{ secrets.REVIEWPILOT_RECOVERY_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$RECOVERY_URL" =~ ^https://[a-z0-9-]+\.onrender\.com/ops/recover$ ]]
+          [[ "$RECOVERY_TOKEN" =~ ^[A-Za-z0-9_-]{32,128}$ ]]
+          curl --fail --silent --show-error --retry 2 --max-time 80 \
+            --retry-max-time 150 --request POST --output /dev/null \
+            --header "Authorization: Bearer $RECOVERY_TOKEN" "$RECOVERY_URL"

@@ -42,7 +42,7 @@ CRITIQUE = (
     "that a test was executed. Reject unsupported claims, style and duplicates. Give one verdict "
     "and a reason under 200 characters stating the decisive behavior or missing evidence. "
     "For a supported verdict give two to four citations including the anchor and a distinct "
-    "supporting row. Cite the consuming operation "
+    "supporting row from the original claim. Cite the consuming operation "
     "when the claim depends on it. Each row is [absolute file line, source text]. Copy the "
     "number and whole text from the same row, trimming surrounding whitespace from the quote. "
     "Score severity and confidence independently from 1 to 10."
@@ -202,7 +202,8 @@ def _prepare(
             {"code": item.code, "path": item.path, "detail": item.detail}
             for item in check_context(context)
             if item.code in {"return_type_mismatch", "signature_mismatch"}
-        ],
+            or item.code.startswith("ruff_")
+        ][:8],
         "candidates": [
             {
                 "candidate": index,
@@ -485,6 +486,11 @@ def _review(
                 for citation in verdict.evidence
             )
             or not _distinct_support(finding.anchor, verdict.evidence, evidence)
+            or not any(
+                citation in finding.evidence
+                for citation in verdict.evidence
+                if citation != finding.anchor
+            )
         ):
             rejected["invalid_critique_evidence"] += 1
             continue
@@ -538,11 +544,17 @@ def run_review(
         if provider.hosted and counter.unit != "o200k_harmony":
             raise ProviderError("matching_tokenizer_required")
         if provider.hosted and any(
-            SECRET.search(line.text)
+            SECRET.search(line)
+            for evidence in (*context.budget.review.evidence, *context.budget.critique.evidence)
+            for line in evidence.lines
+        ):
+            raise ProviderError("likely_secret_in_context")
+        if provider.hosted and any(
+            SECRET.search(row.text)
             for change in context.changes
             if change.patch
             for hunk in change.patch.hunks
-            for line in hunk.lines
+            for row in hunk.lines
         ):
             raise ProviderError("likely_secret_in_context")
         findings = _review(context, provider, quota, counter, rejected, metrics, pilot_protocol)

@@ -90,6 +90,19 @@ def test_fixture_retrieves_exact_definition_callers_and_transitive_test(cart):
     assert report.budget.review.evidence_tokens > 0
 
 
+def test_ruff_reports_only_new_diagnostics_on_exact_added_lines():
+    path = "src/demo.py"
+    before = "def total():\n    return existing_typo\n"
+    after = "def total():\n    return existing_typo + new_typo\n"
+    comparison = FixtureSource(
+        {path: before}, {path: after}, [[FileChange(path, path, derive_patch=True)]]
+    )
+    context = build_context(comparison)
+    (diagnostic,) = context.diagnostics
+    assert (diagnostic.code, diagnostic.path, diagnostic.line) == ("F821", path, 2)
+    assert "new_typo" in diagnostic.message
+
+
 def test_direct_test_wins_and_callers_are_limited_to_two():
     shared = {
         f"caller_{number}.py": "from cart import total\n\ndef caller():\n    return total([])\n"

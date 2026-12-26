@@ -1,0 +1,26 @@
+[
+  {
+    "id": "click-missing-allowed-path",
+    "repository": "pallets/click",
+    "fix": "fab5356b61c4f5d91e5f75b972c2d6cd9c4ecc69",
+    "oracle": "An allowed dash denotes standard input or output and bypasses os.stat. With file_okay=False or dir_okay=False the buggy code subsequently reads the unbound st variable. The fix keeps those checks in the non-dash branch.",
+    "target": "click/types.py",
+    "marker": "stat.S_ISREG(st.st_mode)"
+  },
+  {
+    "id": "attrs-retain-namedtuple",
+    "repository": "python-attrs/attrs",
+    "fix": "0bf0678a224dc89f150eb55861700864bec85cf6",
+    "oracle": "Serializing a multi-field namedtuple with retain_collection_types=True must pass each field as a separate argument to its constructor. Passing one list raises TypeError.",
+    "target": "src/attr/_funcs.py",
+    "marker": "cf("
+  },
+  {
+    "id": "pluggy-staticmethod-cls",
+    "repository": "pytest-dev/pluggy",
+    "fix": "773d82826ac7ede277ef410447a9c0dc28bde1d5",
+    "oracle": "A staticmethod hook's leading parameter named cls is an ordinary argument. Dropping it breaks hook argument discovery and dispatch.",
+    "target": "src/pluggy/_decorators.py",
+    "marker": "_is_class_method ="
+  }
+]

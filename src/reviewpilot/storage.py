@@ -9,6 +9,32 @@ from reviewpilot.events import Delivery
 
 metadata = sa.MetaData()
 
+sa.Table(
+    "calls",
+    metadata,
+    sa.Column("id", sa.BigInteger, primary_key=True),
+    sa.Column("started", sa.Double, nullable=False),
+    sa.Column("lease", sa.Double, nullable=False),
+    sa.Column("input", sa.Integer, nullable=False),
+    sa.Column("output", sa.Integer, nullable=False),
+)
+
+sa.Table(
+    "remote_quota",
+    metadata,
+    sa.Column("name", sa.Text, primary_key=True),
+    sa.Column("remaining", sa.Integer, nullable=False),
+    sa.Column("reset", sa.Double, nullable=False),
+)
+
+webhook_retries = sa.Table(
+    "webhook_retries",
+    metadata,
+    sa.Column("delivery_id", sa.String(128), primary_key=True),
+    sa.Column("reserved_until", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("attempts", sa.Integer, nullable=False),
+)
+
 repositories = sa.Table(
     "repositories",
     metadata,

@@ -5,7 +5,7 @@ import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -26,6 +26,8 @@ def create_app(
     *,
     max_body_bytes: int = MAX_BODY_BYTES,
     allow_loopback_http: bool = False,
+    runner=None,
+    recovery_token: str | None = None,
 ) -> FastAPI:
     database_url = database_url or os.environ.get("REVIEWPILOT_DATABASE_URL")
     webhook_secret = webhook_secret or os.environ.get("REVIEWPILOT_WEBHOOK_SECRET")
@@ -49,9 +51,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if runner:
+            runner.start()
         try:
             yield
         finally:
+            if runner:
+                await run_in_threadpool(runner.stop)
             await run_in_threadpool(engine.dispose)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -59,6 +65,32 @@ def create_app(
     @app.get("/healthz")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    def check_storage():
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1 FROM jobs LIMIT 1"))
+
+    @app.get("/readyz")
+    async def readiness() -> dict[str, str]:
+        if runner and not runner.registered.is_set():
+            raise HTTPException(503, "Sandbox registration pending")
+        try:
+            await run_in_threadpool(check_storage)
+        except SQLAlchemyError:
+            raise HTTPException(503, "Storage unavailable") from None
+        return {"status": "ready"}
+
+    if runner and recovery_token:
+
+        @app.post("/ops/recover", status_code=202)
+        async def recover(request: Request) -> Response:
+            header = request.headers.get("authorization", "").encode("utf-8")
+            expected = f"Bearer {recovery_token}".encode("utf-8")
+            authenticated = len(header) == len(expected) and hmac.compare_digest(header, expected)
+            if request.url.scheme != "https" or not authenticated:
+                raise HTTPException(401, "Invalid recovery authorization")
+            runner.wake(recover=True)
+            return Response(status_code=202)
 
     @app.post("/webhooks/github", status_code=202)
     async def webhook(request: Request) -> Response:
@@ -96,6 +128,9 @@ def create_app(
         except ValueError:
             raise HTTPException(400, "Invalid GitHub event payload") from None
 
+        if runner and not runner.registered.is_set():
+            runner.wake()
+            raise HTTPException(503, "Sandbox registration pending")
         try:
             await run_in_threadpool(record_delivery, engine, delivery)
         except SQLAlchemyError as exc:
@@ -103,6 +138,8 @@ def create_app(
                 "Webhook storage failure delivery=%s error=%s", delivery_id, type(exc).__name__
             )
             raise HTTPException(503, "Webhook storage unavailable") from None
+        if runner:
+            runner.wake()
         return Response(status_code=202)
 
     return app

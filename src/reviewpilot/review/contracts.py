@@ -107,6 +107,9 @@ def check_contracts(context: ContextReport):
             try:
                 signature(new).bind(*arguments, **keywords)
             except TypeError:
+                if not target.changed_lines:
+                    unsupported.append(f"{target.qualified_name}: no changed head signature line")
+                    continue
                 findings.append(
                     ContractFinding(
                         "signature_mismatch",

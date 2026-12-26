@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: reviewpilot-preview
+    runtime: python
+    plan: free
+    region: ohio
+    autoDeployTrigger: off
+    healthCheckPath: /healthz
+    buildCommand: bash scripts/render-build.sh
+    startCommand: bash scripts/render-start.sh
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.7"
+      - key: REVIEWPILOT_DATABASE_URL
+        sync: false
+      - key: REVIEWPILOT_WEBHOOK_SECRET
+        sync: false
+      - key: REVIEWPILOT_RECOVERY_TOKEN
+        sync: false
+      - key: REVIEWPILOT_GITHUB_APP_PEM_B64
+        sync: false
+      - key: REVIEWPILOT_GITHUB_APP_ID
+        sync: false
+      - key: REVIEWPILOT_SANDBOX
+        sync: false
+      - key: REVIEWPILOT_REPO_ID
+        sync: false
+      - key: REVIEWPILOT_INSTALLATION_ID
+        sync: false
+      - key: REVIEWPILOT_PR_NUMBER
+        sync: false
+      - key: REVIEWPILOT_BOT_SLUG
+        sync: false
+      - key: REVIEWPILOT_GROQ_FREE_VERIFIED
+        value: "0"

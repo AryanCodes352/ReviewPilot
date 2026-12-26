@@ -194,7 +194,7 @@ class Queue:
                 raise LeaseLost()
             conn.execute(jobs.update().where(jobs.c.id == job.id).values(lease_until=expiry))
 
-    def finish(self, job: Job, state: str, error=None, seconds=0, *, refresh_pr=False):
+    def finish(self, job: Job, state: str, error=None, seconds=0, *, refresh_pr=False, defer=False):
         with self.engine.begin() as conn:
             self._owns(conn, job)
             conn.execute(
@@ -205,6 +205,7 @@ class Queue:
                     last_error=error,
                     lease_until=None,
                     run_after=sa.func.statement_timestamp() + timedelta(seconds=seconds),
+                    attempts=jobs.c.attempts - int(defer),
                 )
             )
             conn.execute(

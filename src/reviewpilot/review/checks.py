@@ -22,7 +22,10 @@ def check_context(
     context: ContextReport,
     policy: tuple[ImportRule, ...] = (),
 ) -> tuple[Observation, ...]:
-    notes = []
+    notes = [
+        Observation(f"ruff_{item.code}", item.path, None, f"Line {item.line}: {item.message}")
+        for item in context.diagnostics
+    ]
     findings, unsupported = check_contracts(context)
     notes.extend(
         Observation(

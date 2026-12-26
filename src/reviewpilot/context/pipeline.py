@@ -1,5 +1,6 @@
 from collections import Counter, OrderedDict, defaultdict
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Literal
 
 from reviewpilot.context.budget import (
@@ -10,6 +11,7 @@ from reviewpilot.context.budget import (
     pack_evidence,
 )
 from reviewpilot.context.diff import Patch, PatchError, parse_patch
+from reviewpilot.context.ruff_scan import Diagnostic, introduced_diagnostics
 from reviewpilot.context.source import (
     Blob,
     FileChange,
@@ -128,11 +130,28 @@ class Snapshot:
     def finish(self, preferred: set[str]) -> None:
         modules = {module_name(path) for path in preferred if path.endswith(".py")}
         packages = {module.rpartition(".")[0] for module in modules}
+        stems = {module.rpartition(".")[2] for module in modules}
+        imports = {
+            name
+            for path in preferred
+            if (file := self.files.get(path)) and file.index
+            for name in file.index.imports
+        }
 
         def rank(path):
             module = module_name(path)
             package = module.rpartition(".")[0]
-            return (package not in packages, path)
+            stem = PurePosixPath(path).stem
+            related_test = (
+                stem.startswith("test_")
+                and stem[5:] in stems
+                or stem.endswith("_test")
+                and stem[:-5] in stems
+            )
+            direct_import = module in imports or any(
+                name.startswith(f"{module}.") for name in imports
+            )
+            return (not (related_test or direct_import), package not in packages, path)
 
         for path in sorted(self.tree, key=rank):
             self.load(path)
@@ -194,6 +213,7 @@ class ContextReport:
     indexing: dict[str, dict]
     targets: tuple[Target, ...]
     budget: Budget
+    diagnostics: tuple[Diagnostic, ...] = ()
 
 
 def _inspect(change: FileChange, base: Snapshot, head: Snapshot) -> ChangedFile:
@@ -479,6 +499,7 @@ def build_context(
         raise ValueError("Duplicate changed path")
     changed.sort(key=lambda item: item.path)
     changes = tuple(_inspect(change, base, head) for change in changed)
+    diagnostics, lint_partial = introduced_diagnostics(changes, base, head)
     base.finish({item.old_path for item in changed if item.old_path})
     head.finish({item.new_path for item in changed if item.new_path})
     lookup = {"base": _callers(base), "head": _callers(head)}
@@ -503,7 +524,8 @@ def build_context(
         "invalid_source_encoding",
     }
     partial = bool(
-        counts.keys() - {"reviewed", "mechanical"}
+        lint_partial
+        or counts.keys() - {"reviewed", "mechanical"}
         or any(limited.intersection(item["excluded"]) for item in indexing.values())
         or any(stage.omitted or stage.reduced for stage in (budget.review, budget.critique))
     )
@@ -516,4 +538,5 @@ def build_context(
         indexing,
         targets,
         budget,
+        diagnostics,
     )
