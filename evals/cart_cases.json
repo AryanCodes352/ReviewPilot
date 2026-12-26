@@ -1,0 +1,53 @@
+[
+  {
+    "id": "cart-empty",
+    "original": true,
+    "expected_line": 3,
+    "oracle": "checkout_total([], 5) evaluates to 5 on base and raises TypeError on head when None is added to 5."
+  },
+  {
+    "id": "stock-missing",
+    "base": "def quantity(stock: dict[str, int], sku: str):\n    return stock.get(sku, 0)\n",
+    "head": "def quantity(stock: dict[str, int], sku: str):\n    return stock.get(sku)\n",
+    "caller": "from . import value as inventory\n\ndef stock_value(stock, sku, price):\n    return inventory.quantity(stock, sku) * price\n",
+    "test": "from sample.consumer import stock_value\n\ndef test_missing_sku():\n    assert stock_value({}, 'A', 5) == 0\n",
+    "expected_line": 2,
+    "oracle": "Missing SKU 'A' yields 0 * 5 on base and None * 5 on head."
+  },
+  {
+    "id": "label-fallback",
+    "base": "def label(names: dict[str, str], code: str):\n    return names.get(code, 'unknown')\n",
+    "head": "def label(names: dict[str, str], code: str):\n    return names.get(code)\n",
+    "caller": "from .value import label as lookup\n\ndef display(names, code):\n    return lookup(names, code).upper()\n",
+    "test": "from sample.consumer import display\n\ndef test_unknown_code():\n    assert display({}, 'x') == 'UNKNOWN'\n",
+    "expected_line": 2,
+    "oracle": "An unknown code uppercases the default string on base and calls .upper() on None on head."
+  },
+  {
+    "id": "guarded-empty",
+    "base": "def _subtotal(items: list[int]) -> int | None:\n    if not items:\n        return 0\n    return sum(items)\n",
+    "head": "def _subtotal(items: list[int]) -> int | None:\n    if not items:\n        return None\n    return sum(items)\n",
+    "caller": "from .value import _subtotal as subtotal\n\ndef checkout(items, shipping):\n    amount = subtotal(items)\n    return (0 if amount is None else amount) + shipping\n",
+    "test": "from sample.consumer import checkout\n\ndef test_empty_checkout():\n    assert checkout([], 5) == 5\n",
+    "expected_line": null,
+    "oracle": "The internal helper allows None and its sole caller normalizes None to zero before adding shipping."
+  },
+  {
+    "id": "empty-sum",
+    "base": "def amount(items: list[int]) -> int:\n    if not items:\n        return 0\n    return sum(items)\n",
+    "head": "def amount(items: list[int]) -> int:\n    return sum(items)\n",
+    "caller": "from .value import amount\n\ndef total(items, shipping):\n    return amount(items) + shipping\n",
+    "test": "from sample.consumer import total\n\ndef test_empty_total():\n    assert total([], 5) == 5\n",
+    "expected_line": null,
+    "oracle": "sum([]) returns zero, and both versions use the same sum for nonempty lists."
+  },
+  {
+    "id": "pre-existing-missing",
+    "base": "def amount(items: list[int]) -> int | None:\n    if not items:\n        return None\n    return sum(items)\n",
+    "head": "def amount(items: list[int]) -> int | None:\n    if not items:\n        return None\n    return sum(items, 0)\n",
+    "caller": "from .value import amount as subtotal\n\ndef total(items, shipping):\n    return subtotal(items) + shipping\n",
+    "test": "from sample.consumer import total\n\ndef test_regular_total():\n    assert total([2], 5) == 7\n",
+    "expected_line": null,
+    "oracle": "The empty-input failure already exists on base. The new explicit sum start is its default."
+  }
+]

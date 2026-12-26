@@ -1,0 +1,83 @@
+[
+  {
+    "id": "pluggy-3d5417a",
+    "repo": "pluggy",
+    "base": "2e916c21f3e5b60865d3f1f2d6f0932d61c77707",
+    "head": "3d5417a4eff449e17e5bb3e1545b63cbf0e0c768",
+    "fix": null,
+    "buggy": false,
+    "oracle": "uses registered implementations to select exclusions"
+  },
+  {
+    "id": "click-af64958",
+    "repo": "click",
+    "base": "8abb77a8432e03ed14a95f972b44f905279415a7",
+    "head": "af64958a2847c4c0a696af79afcc7d4d7b6136f6",
+    "fix": "7e2545f4d99bf0233020e6e1c04d2f4e2f46b259",
+    "buggy": true,
+    "oracle": "normalized option names collide and one option becomes unreachable"
+  },
+  {
+    "id": "click-7e2545f",
+    "repo": "click",
+    "base": "6ca1f700e9d8c79517b04f6b004d92f6271c9183",
+    "head": "7e2545f4d99bf0233020e6e1c04d2f4e2f46b259",
+    "fix": null,
+    "buggy": false,
+    "oracle": "raises an explicit error on conflicting normalized option names"
+  },
+  {
+    "id": "attrs-000c563",
+    "repo": "attrs",
+    "base": "cbaef3f8f5ec3d6049b42c8c27f542c1571bb4c8",
+    "head": "000c563473400aa086f6486a9c38ace0e77ea219",
+    "fix": "19175d91df292e9d0722ecb6575043f1d124a123",
+    "buggy": true,
+    "oracle": "mapping proxy mutation workaround is replaced after CPython adds descriptor clearing"
+  },
+  {
+    "id": "pluggy-a031c1c",
+    "repo": "pluggy",
+    "base": "9836e545d68690b30accc1eeb4af408f80efa44c",
+    "head": "a031c1c91fdd5e4c684f97c2a0e96cbc7e18835f",
+    "fix": "51ec4486b9d47da944725b0326a412cf9b7518bf",
+    "buggy": true,
+    "oracle": "caller-supplied optional hook argument is ignored in favor of implementation default"
+  },
+  {
+    "id": "pluggy-51ec448",
+    "repo": "pluggy",
+    "base": "59bab5b63d72d9c05a3e5a3aae04e5eda605a1d7",
+    "head": "51ec4486b9d47da944725b0326a412cf9b7518bf",
+    "fix": null,
+    "buggy": false,
+    "oracle": "passes caller-provided optional arguments into hook implementations"
+  },
+  {
+    "id": "pluggy-53eeddf",
+    "repo": "pluggy",
+    "base": "cba86adc815a68a09f2765e70ed0cca305cc6ce2",
+    "head": "53eeddf56e09fede281ac5f3cd6a6b5a83e1799a",
+    "fix": "755339bf650169705388afd2a6c32cdb7e09b753",
+    "buggy": true,
+    "oracle": "Removal of runtime DistFacade import breaks consumers importing pluggy._manager.DistFacade."
+  },
+  {
+    "id": "pluggy-3d5417a",
+    "repo": "pluggy",
+    "base": "2e916c21f3e5b60865d3f1f2d6f0932d61c77707",
+    "head": "3d5417a4eff449e17e5bb3e1545b63cbf0e0c768",
+    "fix": null,
+    "buggy": false,
+    "oracle": "Registered implementations identify plugins to exclude even when specname differs."
+  },
+  {
+    "id": "pluggy-4d6b10d",
+    "repo": "pluggy",
+    "base": "0224f79fc75efadaafe24dbab9deee2ff616ecd7",
+    "head": "4d6b10d28b7af1b0a64e19cd2a709d519f2e06f4",
+    "fix": null,
+    "buggy": false,
+    "oracle": "Records distribution metadata only after successful entry-point registration."
+  }
+]

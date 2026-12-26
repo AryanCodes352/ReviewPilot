@@ -1,0 +1,423 @@
+[
+  {
+    "id": "click-parameter-source",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "c943271a269e6941fcc51e3506ead074b9dda6be",
+    "head": "0f71fe771ceefd5715b3b375c9b2e3a701c0648e",
+    "buggy": true,
+    "pr": "https://github.com/pallets/click/pull/3484",
+    "oracle": "Type conversion and eager callbacks should observe the current parameter source. Source updates moved after processing, so callbacks can observe None or a stale source.",
+    "fix": "7d05a59b9d46a415d85937630d1d812cf477f60a",
+    "locations": [
+      {
+        "path": "src/click/core.py",
+        "line": 2601,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/click/core.py",
+        "line": 2655,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/click/core.py",
+        "line": 2662,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "click-choice-help",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "8929d392781c8113bc569f388c15c47b94f86581",
+    "head": "762c97eef7c1b3779678992f26a553a2a8c80793",
+    "buggy": false,
+    "pr": "https://github.com/pallets/click/pull/3578",
+    "oracle": "Removes duplicate grouping in the choice synopsis. Requiredness still determines the single pair of optional brackets."
+  },
+  {
+    "id": "attrs-nested-validator-state",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "c4587c07935eea8bd7b520da52fd30e082d63a30",
+    "head": "c6143d518bb4dd41d231e272d799b9a5b458d942",
+    "buggy": true,
+    "pr": "https://github.com/python-attrs/attrs/pull/1513",
+    "oracle": "Leaving an inner validators.disabled() must restore the outer disabled state. The finally block always reenables validators instead.",
+    "fix": "af9c510912ce604a94896cc35c27368d5baf6ae6",
+    "locations": [
+      {
+        "path": "src/attr/validators.py",
+        "line": 83,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "attrs-generator-hooks",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "d3a98cf05ab15769003dcca3eae91cdd6504b83b",
+    "head": "4b5b295bb815bf845fa3570bf63781a88212db40",
+    "buggy": false,
+    "pr": "https://github.com/python-attrs/attrs/pull/1592",
+    "oracle": "Normalizes iterable setter hooks so generators are accepted while an existing callable is preserved."
+  },
+  {
+    "id": "pluggy-none-plugin-compat",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "87e45202858dbb725c2ea7d6472a11c1a2624518",
+    "head": "d74375236bb4285fdc4c9c5bd2e653a679a950ba",
+    "buggy": true,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/752",
+    "oracle": "Existing integrations that pass None must be able to continue. The newly introduced TypeError breaks those integrations instead of declining registration.",
+    "fix": "2e3774328e26287780f0ae849e3cb5db2ba4e78b",
+    "locations": [
+      {
+        "path": "src/pluggy/_manager.py",
+        "line": 199,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_manager.py",
+        "line": 200,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "pluggy-legacy-dist-facade",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "012fd24a1f2fba6dba63641097e9f489f132bee7",
+    "head": "755339bf650169705388afd2a6c32cdb7e09b753",
+    "buggy": false,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/751",
+    "oracle": "Restores the distribution facade used by existing clients and leaves metadata generation on the existing path."
+  },
+  {
+    "id": "click-callable-flag-default",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "bbe1eb6d41f54bd49690a5c385b0895d061a76c1",
+    "head": "06847da9126a99c88bf347adf213d33bfe4e4af2",
+    "buggy": true,
+    "pr": "https://github.com/pallets/click/pull/3225",
+    "oracle": "A callable flag value is a value, not a default factory. Assigning it to default eagerly leads the existing callable-default path to instantiate or invoke it.",
+    "fix": "546f2851f414b07413777ebcae89b2c21a685252",
+    "locations": [
+      {
+        "path": "src/click/core.py",
+        "line": 2740,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/click/core.py",
+        "line": 2751,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "click-sentinel-copy",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "420c8fb44eeadb537cae69d2fee3796e808558dd",
+    "head": "f58ca3e81424a35626c8a475eb59ab95589008ce",
+    "buggy": false,
+    "pr": "https://github.com/pallets/click/pull/3805",
+    "oracle": "Copy and serialization return the same sentinel member, preserving the singleton identity comparisons used by Click."
+  },
+  {
+    "id": "attrs-pre-init-defaults",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "46a03dcef6d2698aa5934a1ee00d9523564dcd8c",
+    "head": "c2824ac30f315bfbc7398960c6831d68ecc9edb4",
+    "buggy": true,
+    "pr": "https://github.com/python-attrs/attrs/pull/1428",
+    "oracle": "Forward actual initialized parameter values to __attrs_pre_init__. Reusing the generated signature fragments can pass the default or assign a keyword rather than forwarding the supplied value.",
+    "fix": "937b1e232803cc4ec9b9375ef525fc57c24ec498",
+    "locations": [
+      {
+        "path": "src/attr/_make.py",
+        "line": 2378,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/attr/_make.py",
+        "line": 2387,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/attr/_make.py",
+        "line": 2390,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "attrs-field-alias-order",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "f3bcc37c3d2dc3199715f825a86b748c3b3805f9",
+    "head": "862696afb52fb7c0d47d45e05ec4feb844c11001",
+    "buggy": false,
+    "pr": "https://github.com/python-attrs/attrs/pull/1509",
+    "oracle": "Supplies resolved aliases to the documented field-transformer hook. Explicit aliases are kept."
+  },
+  {
+    "id": "pluggy-mutable-hook-dispatch",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "2b9998a277714b8ac99329e7ea5ce5908a1a89d7",
+    "head": "63b7e908b4b22c30d86cd2cff240b3b7aa6da596",
+    "buggy": true,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/473",
+    "oracle": "Registering another plugin during a hook dispatch must not mutate the sequence being iterated. Dispatch now receives the live hook implementation list.",
+    "fix": "7aef3e608fddc57648daffaec23432e6893f26ff",
+    "locations": [
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 388,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 407,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "pluggy-falsy-entry-point",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "60b15251ee18560f781c557b6b9ef3de4d786bee",
+    "head": "e108fa4490564b9f252fe7a8a4d1969f6f996641",
+    "buggy": false,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/755",
+    "oracle": "Checks existing registration by identity against None instead of plugin truthiness, retaining support for falsy plugin objects."
+  },
+  {
+    "id": "click-typed-dict-runtime",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "648d7c403829013ade629d63ddbfe808f6b2b770",
+    "head": "77bd81f3f0c9d7fc8e1ca83f641c41489c508991",
+    "buggy": true,
+    "pr": "https://github.com/pallets/click/pull/3450",
+    "oracle": "Importing on Python 3.10 should work. Combining a TypedDict base with Generic at runtime raises TypeError on that interpreter.",
+    "fix": "9a2d169fcf5c3cce7b0cd5971ca2786e1f72c210",
+    "locations": [
+      {
+        "path": "src/click/types.py",
+        "line": 192,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/click/types.py",
+        "line": 261,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/click/types.py",
+        "line": 537,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "click-envvar-help",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "bb695aaecdef95832d167fc1d508921745aa824e",
+    "head": "c53d3732b98c764932e146c007146ad402acb229",
+    "buggy": false,
+    "pr": "https://github.com/pallets/click/pull/3884",
+    "oracle": "Changes only formatting of the displayed environment-variable names for list, string, and empty configurations."
+  },
+  {
+    "id": "attrs-transformer-order",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "0343927ecd1fb35df96d6edcd0be65e9d59f5894",
+    "head": "0eae613ce1a4defddf1384ece5d9ad369a4e7fa1",
+    "buggy": true,
+    "pr": "https://github.com/python-attrs/attrs/pull/1401",
+    "oracle": "Field transformers may correct attribute order before init signature validation. Running validation before the new transformer rejects classes that would have valid transformed order.",
+    "fix": "e048efcb395443608d184a149c0adbca166cb833",
+    "locations": [
+      {
+        "path": "src/attr/_make.py",
+        "line": 524,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/attr/_make.py",
+        "line": 525,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "attrs-deep-validator-iterables",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "000c563473400aa086f6486a9c38ace0e77ea219",
+    "head": "5bab46deb916520b153892d73400978ccb08ef96",
+    "buggy": false,
+    "pr": "https://github.com/python-attrs/attrs/pull/1449",
+    "oracle": "Normalizes a sequence of validators to the existing conjunction before validation. The callable single-validator path is retained."
+  },
+  {
+    "id": "pluggy-bound-method-names",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "74876c40efa3137aee8ebf5d53d9542d65a13381",
+    "head": "c4e254ca53d02f969c81586dc50c83cc8bb3dea9",
+    "buggy": true,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/632",
+    "oracle": "Bound methods must lose the implicit self parameter even when their function qualname has no dot. The code-object path relies on a dotted qualname.",
+    "fix": "0b7790eb2adf436c6df39c9a2256aa8a31ba3893",
+    "locations": [
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 316,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 317,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 338,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_hooks.py",
+        "line": 339,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "pluggy-unregister-errors",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "8242055e7a41a0a8f3cde5cde059a19383af4489",
+    "head": "8051a4dd7612aaf91944d1e16f8b644da3372184",
+    "buggy": false,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/772",
+    "oracle": "Replaces assertions in invalid unregister calls with explicit exceptions while leaving successful unregister unchanged."
+  },
+  {
+    "id": "click-short-help-abbreviation",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "45be1caa7e09688fbae58e39d0846e6b19c3e6ac",
+    "head": "a25bf1300142bc30369920e3bca740efb92c4575",
+    "buggy": true,
+    "pr": "https://github.com/pallets/click/pull/3865",
+    "oracle": "An embedded period or abbreviation does not end a sentence. The new short-help generator truncates on any period, including within a word or abbreviation.",
+    "fix": "f67c2bb6c2f055c1c7a57cd46c3697fc26a7742e",
+    "locations": [
+      {
+        "path": "click/utils.py",
+        "line": 51,
+        "side": "RIGHT"
+      },
+      {
+        "path": "click/utils.py",
+        "line": 52,
+        "side": "RIGHT"
+      },
+      {
+        "path": "click/utils.py",
+        "line": 56,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "click-usage-whitespace",
+    "repo": "pallets/click",
+    "license": "BSD-3-Clause",
+    "base": "7c99ebe23b931f27562d926814423cce85fd9766",
+    "head": "0551bf53588ae87f462d336f24f853a156fefe3a",
+    "buggy": false,
+    "pr": "https://github.com/pallets/click/pull/3434",
+    "oracle": "Adjusts usage formatting and line wrapping without changing CLI parsing or dispatch."
+  },
+  {
+    "id": "attrs-forward-classvar",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "199cd548e11197147b9e7438e13c11c621b7b173",
+    "head": "61e8179545c7968b600baf8083abee9f72028aa7",
+    "buggy": true,
+    "pr": "https://github.com/python-attrs/attrs/pull/1593",
+    "oracle": "A forward-referenced ClassVar must be excluded from generated instance fields. The new FORWARDREF mode passes wrapper objects that the existing ClassVar detection does not unwrap.",
+    "fix": "97f8d175656bc03c373a1c9038048a4d312c307c",
+    "locations": [
+      {
+        "path": "src/attr/_compat.py",
+        "line": 27,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/attr/_compat.py",
+        "line": 28,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "attrs-exported-symbols",
+    "repo": "python-attrs/attrs",
+    "license": "MIT",
+    "base": "f5e1e68893daa4186f2a099979c23527347f6998",
+    "head": "c9efbf15a44d364989286658100390849db5aa72",
+    "buggy": false,
+    "pr": "https://github.com/python-attrs/attrs/pull/1671",
+    "oracle": "Removes names absent from the namespace from __all__, so wildcard imports stop attempting nonexistent exports."
+  },
+  {
+    "id": "pluggy-declined-entry-point",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "78e3f45d6c18a6efe6c46a2a79b63073f45a44bd",
+    "head": "50585e07949e7d48f89a21e8e200fdcb2cfe8617",
+    "buggy": true,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/809",
+    "oracle": "A declined or renamed entry-point registration must not leave distribution metadata under a missing plugin key. Tracking by ep.name can later make list_plugin_distributions raise KeyError.",
+    "fix": "4d6b10d28b7af1b0a64e19cd2a709d519f2e06f4",
+    "locations": [
+      {
+        "path": "src/pluggy/_manager.py",
+        "line": 521,
+        "side": "RIGHT"
+      },
+      {
+        "path": "src/pluggy/_manager.py",
+        "line": 551,
+        "side": "RIGHT"
+      }
+    ]
+  },
+  {
+    "id": "pluggy-call-extra-order",
+    "repo": "pytest-dev/pluggy",
+    "license": "MIT",
+    "base": "4577b459a9043ba283e0d7a39beeddd627cc54a0",
+    "head": "443fee6d7a30ca694aa2eec77bde4aea9356efa0",
+    "buggy": false,
+    "pr": "https://github.com/pytest-dev/pluggy/pull/472",
+    "oracle": "Corrects where extra hook implementations are inserted so the documented wrapper and tryfirst ordering holds."
+  }
+]

@@ -1,0 +1,20 @@
+# Interview notes
+
+- The problem is reviewing a changed Python function in the context of its callers
+  and tests. The prototype deliberately limits indexing and reports missing coverage.
+- The webhook acknowledges only after a transaction records the delivery and job.
+  A worker lease and publication markers support recovery after a process crash.
+- Python source is parsed with AST rather than imported or executed. Static resolution
+  handles some imports and aliases. Dynamic calls, truncated patches, and ambiguous
+  arguments are explicitly incomplete.
+- The model must cite submitted evidence and a changed line. A second call challenges
+  the claim. The historical run did not establish a net benefit from retrieval or critique.
+- The measured historical catch rate was 0/12 in both arms. Context surfaced two
+  claims and neither survived adjudication. Eleven of 48 arm runs failed. Those are
+  operational and quality findings, not successful evaluations.
+- A ten-case synthetic contract check caught 3/5 regressions without flagging the
+  five controls. The cases repeat two patterns and are insufficient for generalization.
+- The public sandbox demonstrates the GitHub integration. Its comment was generated
+  from scripted evidence, so it demonstrates the workflow rather than model accuracy.
+- Before expanding scope, independently verify historical labels, measure coverage of
+  decision-critical caller and test evidence, and rerun a held-out evaluation.

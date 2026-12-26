@@ -1,0 +1,82 @@
+[
+  {
+    "id": "contract-1",
+    "buggy": true,
+    "base": "def price(x):\n    return x + 1\n",
+    "head": "def price(x, y):\n    return x + y\n",
+    "caller": "from sample.value import price\n\ndef calculate():\n    return price(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-2",
+    "buggy": true,
+    "base": "def score(x):\n    return x + 1\n",
+    "head": "def score(x, y):\n    return x + y\n",
+    "caller": "from sample.value import score\n\ndef calculate():\n    return score(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-3",
+    "buggy": true,
+    "base": "def volume(x):\n    return x + 1\n",
+    "head": "def volume(x, y):\n    return x + y\n",
+    "caller": "from sample.value import volume\n\ndef calculate():\n    return volume(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-4",
+    "buggy": true,
+    "base": "def units(x):\n    return 1\n",
+    "head": "def units(x):\n    return None\n",
+    "caller": "from sample.value import units\n\ndef calculate():\n    return units(2) + 1\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 2\n"
+  },
+  {
+    "id": "contract-5",
+    "buggy": true,
+    "base": "def weight(x):\n    return 1\n",
+    "head": "def weight(x):\n    return None\n",
+    "caller": "from sample.value import weight\n\ndef calculate():\n    return weight(2) + 1\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 2\n"
+  },
+  {
+    "id": "contract-6",
+    "buggy": false,
+    "base": "def bonus(x):\n    return x + 1\n",
+    "head": "def bonus(x, y=1):\n    return x + y\n",
+    "caller": "from sample.value import bonus\n\ndef calculate():\n    return bonus(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-7",
+    "buggy": false,
+    "base": "def hours(x):\n    return x + 1\n",
+    "head": "def hours(x, y=1):\n    return x + y\n",
+    "caller": "from sample.value import hours\n\ndef calculate():\n    return hours(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-8",
+    "buggy": false,
+    "base": "def rate(x):\n    return x + 1\n",
+    "head": "def rate(x, y=1):\n    return x + y\n",
+    "caller": "from sample.value import rate\n\ndef calculate():\n    return rate(2)\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 3\n"
+  },
+  {
+    "id": "contract-9",
+    "buggy": false,
+    "base": "def tax(x):\n    return 0\n",
+    "head": "def tax(x):\n    return None\n",
+    "caller": "from sample.value import tax\n\ndef calculate():\n    return (tax(2) or 0) + 1\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 1\n"
+  },
+  {
+    "id": "contract-10",
+    "buggy": false,
+    "base": "def fee(x):\n    return 0\n",
+    "head": "def fee(x):\n    return None\n",
+    "caller": "from sample.value import fee\n\ndef calculate():\n    return (fee(2) or 0) + 1\n",
+    "test": "from sample.consumer import calculate\n\ndef test_calculate():\n    assert calculate() == 1\n"
+  }
+]
