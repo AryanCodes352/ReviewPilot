@@ -1,4 +1,4 @@
-# ReviewPilot v0.2.0 preview
+# ReviewPilot v0.3.0 preview
 
 ReviewPilot is a scoped Python PR review prototype. It verifies GitHub App
 events, queues jobs in PostgreSQL, and uses diff and Python AST evidence to
@@ -6,10 +6,13 @@ anchor sandbox comments. The worker reconciles retries, checks the PR revision
 before writing, and can update a sticky summary or reply in an existing thread.
 The source is available under the [MIT License](../LICENSE).
 
-This release adds a Render Free deployment backed by Neon Free. Job leases,
-publication intents, webhook retry reservations, and Groq quota records
-persist in PostgreSQL. An hourly GitHub Actions workflow can wake the Render
-service and request redelivery of eligible sandbox events after a cold start.
+This release adds local Python dependency tracing across resolved calls and
+re-exports, snapshot-based Pyright and Ruff diagnostics, and regression test
+candidates from a bounded AST interpreter. The interpreter avoids running
+repository code. A compact Groq protocol restores source quotes from exact
+submitted line references and evaluates each supported claim in a second pass.
+Local users can opt in with `reviewpilot-review --provider groq --compact-evidence`
+and the existing Free account and public-fixture approvals.
 
 The supported detection patterns cover a newly required parameter at a
 statically resolved caller and a changed return path that can send `None`
@@ -23,16 +26,18 @@ The frozen historical benchmark caught 0/12 target bugs in each arm, with
 target bugs and flagged 2/4 clean controls. The ten-case synthetic Groq
 evaluation caught 3/5 seeded bugs, with 3/3 finding precision and no flags
 on five clean controls. The GitHub demo used scripted findings.
-The new holdout caught 0/3 real bugs in paired historical replays and had two
-malformed responses in six attempts. It emitted no findings, leaving precision
-undefined. Hosted inference remains disabled for the deployed sandbox.
+In the v0.3.0 holdout, four of six comparisons ran before the quota stop.
+Strict precision and recall were both 0/2. One report anchored the expected
+bug but gave the wrong exception, and one falsely flagged a fixed control.
+Hosted inference remains disabled. The v0.2.0 Render and Neon deployment
+continues to serve the scripted sandbox.
 [Evaluation details](evaluation.md) · [Demo walkthrough](demo.md)
 
 ## Publication checklist
 
 - Scan the staged source for credentials before pushing to the public source
   repository. Keep the GitHub App installation limited to the separate demo repository.
-- Tag the reviewed commit `v0.2.0` and publish it as a GitHub prerelease. Review
+- Tag the reviewed commit `v0.3.0` and publish it as a GitHub prerelease. Review
   the rendered README, Mermaid diagram, and demo links.
   [GitHub release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 - Verify the release checks and use the time-boxed deployment runbook for a

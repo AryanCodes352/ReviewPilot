@@ -103,6 +103,56 @@ def test_ruff_reports_only_new_diagnostics_on_exact_added_lines():
     assert "new_typo" in diagnostic.message
 
 
+def test_reexport_caller_and_direct_dependency_are_traced():
+    target = "src/pkg/core.py"
+    before = "from .helpers import scale\n\ndef value(x):\n    return scale(x) + 1\n"
+    after = before.replace("+ 1", "+ 2")
+    shared = {
+        "src/pkg/__init__.py": "from .core import value\n",
+        "src/pkg/helpers.py": ("def scale(x):\n    return x * 3\n"),
+        "tests/test_core.py": (
+            "from pkg import value\n\ndef test_value():\n    assert value(1) == 4\n"
+        ),
+    }
+    context = build_context(
+        FixtureSource(
+            shared | {target: before},
+            shared | {target: after},
+            [[FileChange(target, target, derive_patch=True)]],
+        )
+    )
+    (symbol,) = context.targets
+    evidence = {item.id: item for item in context.budget.review.evidence}
+    assert evidence[symbol.test].path == "tests/test_core.py"
+    assert [evidence[key].path for key in symbol.dependencies] == ["src/pkg/helpers.py"]
+
+
+def test_bounded_behavior_probe_reports_only_a_new_exception():
+    path = "src/amount.py"
+    before = (
+        "def divide(items: int):\n    if items == 0:\n        return 0\n    return 12 // items\n"
+    )
+    after = "def divide(items: int):\n    return 10 // items\n"
+    diff = [[FileChange(path, path, derive_patch=True)]]
+    context = build_context(FixtureSource({path: before}, {path: after}, diff))
+    (probe,) = context.probes
+    assert (probe.argument, probe.line, probe.error) == (0, 2, "ZeroDivisionError")
+    assert probe.test == "assert divide(0) == 0"
+    unsupported = after.replace("10 // items", "external_call(items)")
+    assert not build_context(FixtureSource({path: before}, {path: unsupported}, diff)).probes
+
+
+@pytest.mark.skipif(not os.environ.get("REVIEWPILOT_PYRIGHT_JS"), reason="Pyright is optional")
+def test_pyright_finds_only_a_new_typed_return_error():
+    path = "src/typed.py"
+    before = "def example() -> int:\n    return 3\n"
+    after = 'def example() -> int:\n    return "invalid"\n'
+    diff = [[FileChange(path, path, derive_patch=True)]]
+    context = build_context(FixtureSource({path: before}, {path: after}, diff))
+    assert context.pyright == "ran"
+    assert [(d.code, d.line) for d in context.diagnostics] == [("pyright_reportReturnType", 2)]
+
+
 def test_direct_test_wins_and_callers_are_limited_to_two():
     shared = {
         f"caller_{number}.py": "from cart import total\n\ndef caller():\n    return total([])\n"

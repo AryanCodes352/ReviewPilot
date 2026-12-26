@@ -1,10 +1,10 @@
 # Preview security checks
 
-The full suite passed 100 tests with warnings treated as errors, using temporary
-loopback PostgreSQL and the local GPT-OSS tokenizer vocabulary. Ruff lint and
-format checks passed. A `pip-audit` scan of the locked runtime dependency export
-reported no known vulnerabilities. The audit covers package advisories and does
-not cover the PostgreSQL server, tunnel binary, or unpublished vulnerabilities.
+The full v0.3.0 suite passed 102 tests with warnings treated as errors, using
+temporary loopback PostgreSQL and the local GPT-OSS vocabulary. The optional
+Pyright integration test passed separately with the pinned analyzer installed.
+Ruff checks passed. The Python runtime and optional Pyright dependency audits
+reported no known vulnerabilities. These audits cover published package advisories.
 
 | Control | Verification |
 | --- | --- |

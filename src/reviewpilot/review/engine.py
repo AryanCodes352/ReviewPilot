@@ -125,6 +125,7 @@ def _allowed(target: Target) -> set[str]:
             target.base_definition,
             *target.callers,
             target.test,
+            *target.dependencies,
             *(call.binding for call in target.calls),
         )
         if item
@@ -173,7 +174,18 @@ def _target_links(targets: tuple[Target, ...], packed: dict[str, Evidence]) -> l
                     **({"binding": link.binding} if link.binding in packed else {}),
                 }
             )
-        result.append({"symbol": target.qualified_name, "definitions": definitions, "calls": calls})
+        result.append(
+            {
+                "symbol": target.qualified_name,
+                "definitions": definitions,
+                "calls": calls,
+                **(
+                    {"dependencies": [ref for ref in target.dependencies if ref in packed]}
+                    if target.dependencies
+                    else {}
+                ),
+            }
+        )
     return result
 
 
@@ -201,8 +213,9 @@ def _prepare(
         "deterministic_checks": [
             {"code": item.code, "path": item.path, "detail": item.detail}
             for item in check_context(context)
-            if item.code in {"return_type_mismatch", "signature_mismatch"}
-            or item.code.startswith("ruff_")
+            if item.code
+            in {"return_type_mismatch", "signature_mismatch", "bounded_behavior_regression"}
+            or item.code.startswith(("ruff_", "pyright_"))
         ][:8],
         "candidates": [
             {
@@ -372,7 +385,7 @@ def _call(
                 request.stage,
                 provider.name,
                 provider.model,
-                "pilot-4" if pilot_protocol else PROMPT_VERSION,
+                "pilot-5" if pilot_protocol else PROMPT_VERSION,
                 status,
                 elapsed,
                 request.input_reservation,
@@ -404,8 +417,9 @@ def _review(
         raise ProviderError("no_verified_context")
     if not context.targets:
         return ()
+    budget = context.model_budget if pilot_protocol and context.model_budget else context.budget
     review, evidence = _prepare(
-        "review", context.budget.review.evidence, counter, context, pilot_protocol=pilot_protocol
+        "review", budget.review.evidence, counter, context, pilot_protocol=pilot_protocol
     )
     if review is None:
         raise ProviderError("review_evidence_budget")
@@ -441,7 +455,7 @@ def _review(
         for item in candidates
         if _prepare(
             "critique",
-            context.budget.critique.evidence,
+            budget.critique.evidence,
             counter,
             context,
             [item],
@@ -453,7 +467,7 @@ def _review(
     while eligible:
         critique, evidence = _prepare(
             "critique",
-            context.budget.critique.evidence,
+            budget.critique.evidence,
             counter,
             context,
             eligible,

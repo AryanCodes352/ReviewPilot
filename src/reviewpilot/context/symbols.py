@@ -27,6 +27,7 @@ class Call:
     owner: Symbol | None
     target: str | None
     import_span: tuple[int, int] | None = None
+    consumed: bool = False
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class FileIndex:
     imports: tuple[str, ...]
     calls: tuple[Call, ...]
     fingerprint: str
+    exports: tuple[tuple[str, str], ...] = ()
 
 
 def fingerprint(node: ast.AST) -> str:
@@ -190,6 +192,8 @@ class Indexer(ast.NodeVisitor):
         self.symbols: list[Symbol] = []
         self.calls: list[Call] = []
         self.imports: set[str] = set()
+        self.exports: tuple[tuple[str, str], ...] = ()
+        self.parents_of: dict[ast.AST, ast.AST] = {}
 
     def block(
         self, kind: str, body: list[ast.stmt], arguments: ast.arguments | None = None
@@ -207,6 +211,12 @@ class Indexer(ast.NodeVisitor):
                     bindings.bind(arg.arg)
         for statement in body:
             bindings.visit(statement)
+        if kind == "module" and not bindings.wildcard:
+            self.exports = tuple(
+                (f"{self.module}.{local}", targets[0])
+                for local, targets in bindings.names.items()
+                if local in bindings.import_spans and len(targets) == 1 and targets[0]
+            )
         self.imports.update(bindings.imports)
         self.scopes.append((kind, bindings))
         for statement in body:
@@ -292,17 +302,31 @@ class Indexer(ast.NodeVisitor):
 
     def visit_Call(self, node: ast.Call) -> None:
         target, import_span = self.resolve(node.func)
-        self.calls.append(Call(node.lineno, node.end_lineno, self.owner, target, import_span))
+        parent = self.parents_of.get(node)
+        self.calls.append(
+            Call(
+                node.lineno,
+                node.end_lineno,
+                self.owner,
+                target,
+                import_span,
+                isinstance(parent, (ast.BinOp, ast.Compare, ast.Subscript)),
+            )
+        )
         self.generic_visit(node)
 
 
 def index_python(path: str, source: str) -> FileIndex:
     tree = ast.parse(source, filename=path)
     indexer = Indexer(path)
+    indexer.parents_of = {
+        child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+    }
     indexer.block("module", tree.body)
     return FileIndex(
         tuple(indexer.symbols),
         tuple(sorted(indexer.imports)),
         tuple(indexer.calls),
         fingerprint(tree),
+        indexer.exports,
     )

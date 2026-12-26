@@ -43,4 +43,4 @@ def test_pilot_keeps_the_exact_anchor_and_critique_gate():
     )
     assert len(report.findings) == 1
     assert report.findings[0].finding.anchor.quote == "return None"
-    assert all(metric.prompt_version == "pilot-4" for metric in report.metrics)
+    assert all(metric.prompt_version == "pilot-5" for metric in report.metrics)

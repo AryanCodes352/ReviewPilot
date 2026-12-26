@@ -4,6 +4,7 @@ from typing import Literal, Protocol
 
 Stage = Literal["review", "critique"]
 GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_FREE_MODELS = frozenset({GROQ_MODEL, "openai/gpt-oss-20b"})
 
 
 @dataclass(frozen=True)

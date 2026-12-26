@@ -23,9 +23,26 @@ def check_context(
     policy: tuple[ImportRule, ...] = (),
 ) -> tuple[Observation, ...]:
     notes = [
-        Observation(f"ruff_{item.code}", item.path, None, f"Line {item.line}: {item.message}")
-        for item in context.diagnostics
+        Observation(
+            "bounded_behavior_regression",
+            p.path,
+            p.symbol,
+            f"Line {p.line}: base returned {p.baseline}; head raised {p.error}. "
+            f"Candidate: {p.test}",
+        )
+        for p in context.probes
     ]
+    notes.extend(
+        [
+            Observation(
+                item.code if item.code.startswith("pyright_") else f"ruff_{item.code}",
+                item.path,
+                None,
+                f"Line {item.line}: {item.message}",
+            )
+            for item in context.diagnostics
+        ]
+    )
     findings, unsupported = check_contracts(context)
     notes.extend(
         Observation(

@@ -1,5 +1,74 @@
 # Evaluation report
 
+## v0.3.0 historical failure analysis
+
+- **Retrieval.** The frozen benchmark omitted every accepted anchor in 9 of 24
+  buggy comparisons. This happened in 5 of 12 context-aware comparisons and
+  4 of 12 diff-only comparisons. Seven context-aware bug runs completed with
+  an accepted anchor present and still produced zero correct reports. Anchor
+  presence alone does not establish that the caller, trigger, and base behavior
+  were all visible.
+- **Reasoning and output.** The frozen run recorded nine malformed responses,
+  one incomplete response, and one transport failure. Both v0.2.0 malformed
+  cases exceeded local prose-length limits despite returning valid JSON.
+  The v0.3.0 protocol asks for short prose and sends line identifiers. It
+  attaches exact source quotes from submitted rows during local validation.
+- **Critique.** Across buggy inputs in the frozen run, four proposed claims
+  failed the initial evidence gate. One verdict failed critique evidence
+  validation, and the critic marked one claim unsupported. The records cannot
+  show what a more permissive critic would have accepted. They do not establish
+  critic strictness as the primary cause of misses.
+
+## v0.3.0 development model comparison
+
+Both GPT-OSS models used two previously seen synthetic development cases.
+Each caught the missing-default bug and left the guarded control clean. Both
+completed with zero malformed responses. Summed provider times were 1.60 s
+for 120B and 1.96 s for 20B. The sums were 2,679 input and 550 output tokens
+for 120B, and 2,695 input and 501 output tokens for 20B. The faster model in this
+small run, 120B, was selected before opening the historical holdout. This
+comparison cannot establish a general model ranking.
+
+## v0.3.0 independent holdout
+
+The manifest fixes three new bug/control pairs from Click, attrs, and pluggy.
+Pluggy uses the original warning-attribution regression and its upstream
+repair. Click and attrs use the reverse and forward directions of public
+fixes. Behavioral labels came from the pinned source changes and upstream
+test evidence where available. Historical repository code was not executed.
+The three pairs share code between each bug and its control. [Frozen manifest](../evals/v03_holdout.json)
+
+| Measure | GPT-OSS 120B on Groq Free |
+| --- | ---: |
+| Completed / planned | 4 / 6 |
+| Strict behavioral precision | 0/2 reported findings |
+| Strict behavioral recall | 0/2 reviewed bug cases |
+| Target localization, ignoring explanation correctness | 1/2 reviewed bug cases |
+| Clean controls falsely flagged | 1/2 reviewed controls |
+| Completed cases without a finding | 2/4 |
+| Malformed responses | 0/4 |
+| Median summed API time per case | 1.23 s |
+| Median review time including quota wait | 1.30 s, maximum 52.62 s |
+| Input / output tokens | 9,051 / 1,555 |
+
+The Click bug report anchored the missing `AttributeError` handler and supplied
+the right trigger, but named the wrong exception as the consequence. Strict
+scoring excludes it. A separate Click control finding claimed the new handler
+skipped the fallback lookup, although the shown implementation still tries it.
+In pluggy, the proposal claimed a missing warning instead of wrong frame
+attribution. It cited a base excerpt attached to a different symbol and never
+reached critique. This example exposes a retrieval limit around extracted
+methods and relative caller paths as well as a reasoning failure.
+
+The attrs pair paused before dispatch when a reservation exceeded the existing
+180,000-token rolling internal ceiling. Those cases are unmeasured. The goal
+of at least 80% precision and 70% recall was missed. Hosted AI remains disabled.
+Previous results and the local checkpoints were preserved. The run cost ₹0.
+
+The captured v0.3 traces used the previous `pilot-4` metrics label. The release
+uses `pilot-5` for the already evaluated compact prompt. This is a telemetry
+label correction only.
+
 ## v0.2.0 held-out historical replay
 
 This set used three previously unused public fixes from Click, attrs, and

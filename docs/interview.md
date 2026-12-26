@@ -23,3 +23,13 @@
   PostgreSQL leases and quota reservations survive an instance restart.
 - Ruff runs selected correctness rules against both Python revisions in isolation.
   Only diagnostics on verified added lines that were absent on base become observations.
+- v0.3.0 adds a bounded graph for direct dependencies and re-exports, opt-in
+  Pyright, and a primitive AST behavior interpreter. It can suggest an assertion
+  for a new exception without running the generated test or importing the package.
+- The historical audit found missing anchors in 9/24 buggy comparisons and seven
+  completed context-aware misses with an anchor present. Two critic-stage
+  rejections on buggy comparisons do not explain the full catch-rate failure.
+- The held-out run attributed one bug to the right changed line with the wrong
+  exception, and flagged a fixed control. Strict precision was 0/2 and recall
+  was 0/2. Two cases remained unmeasured at the quota stop. The hosted preview
+  stays scripted.

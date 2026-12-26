@@ -1,8 +1,9 @@
 from collections import Counter, OrderedDict, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Literal
 
+from reviewpilot.context.behavior import BehaviorProbe, differential_probe
 from reviewpilot.context.budget import (
     Budget,
     Evidence,
@@ -11,6 +12,7 @@ from reviewpilot.context.budget import (
     pack_evidence,
 )
 from reviewpilot.context.diff import Patch, PatchError, parse_patch
+from reviewpilot.context.pyright_scan import introduced_diagnostics as pyright_diagnostics
 from reviewpilot.context.ruff_scan import Diagnostic, introduced_diagnostics
 from reviewpilot.context.source import (
     Blob,
@@ -23,7 +25,7 @@ from reviewpilot.context.source import (
     path_exclusion,
     source_lines,
 )
-from reviewpilot.context.symbols import Call, FileIndex, Symbol, index_python, module_name
+from reviewpilot.context.symbols import FileIndex, Symbol, index_python, module_name
 
 MAX_FILES = 150
 MAX_BYTES = 2_000_000
@@ -201,6 +203,7 @@ class Target:
     base_returns: tuple[str, ...] = ()
     head_returns: tuple[str, ...] = ()
     calls: tuple[CallLink, ...] = ()
+    dependencies: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -214,6 +217,9 @@ class ContextReport:
     targets: tuple[Target, ...]
     budget: Budget
     diagnostics: tuple[Diagnostic, ...] = ()
+    pyright: str = "disabled"
+    probes: tuple[BehaviorProbe, ...] = ()
+    model_budget: Budget | None = None
 
 
 def _inspect(change: FileChange, base: Snapshot, head: Snapshot) -> ChangedFile:
@@ -291,20 +297,49 @@ def _counterpart(symbol: Symbol, path: str, index: FileIndex | None, other: str)
     return matches[0] if len(matches) == 1 else None
 
 
-def _callers(snapshot: Snapshot) -> dict[str, list[tuple[str, Call]]]:
-    targets = Counter(
-        symbol.qualified_name
-        for file in snapshot.files.values()
-        if file.index
-        for symbol in file.index.symbols
-    )
-    calls = defaultdict(list)
-    for path, file in snapshot.files.items():
-        if file.index:
-            for call in file.index.calls:
-                if call.target and targets[call.target] == 1:
-                    calls[call.target].append((path, call))
-    return calls
+class Dependencies:
+    def __init__(self, snapshot: Snapshot):
+        definitions = defaultdict(list)
+        exports = defaultdict(set)
+        self.callers = defaultdict(list)
+        for path, file in snapshot.files.items():
+            if file.index:
+                for symbol in file.index.symbols:
+                    definitions[symbol.qualified_name].append((path, symbol))
+                for alias, target in file.index.exports:
+                    exports[alias].add(target)
+        self.definitions = {
+            name: values[0]
+            for name, values in definitions.items()
+            if len(values) == 1 and name not in exports
+        }
+        self.exports = {
+            name: next(iter(values))
+            for name, values in exports.items()
+            if len(values) == 1 and name not in definitions
+        }
+        for path, file in snapshot.files.items():
+            if file.index:
+                for call in file.index.calls:
+                    resolved = self.resolve(call.target)
+                    if resolved:
+                        self.callers[resolved].append((path, call))
+
+    def resolve(self, name):
+        for _ in range(5):
+            if name in self.definitions:
+                return name
+            name = self.exports.get(name)
+            if name is None:
+                break
+        return None
+
+    def callees(self, index, owner):
+        seen = set()
+        for call in index.calls:
+            if call.owner == owner and (name := self.resolve(call.target)) and name not in seen:
+                seen.add(name)
+                yield self.definitions[name]
 
 
 class EvidenceSet:
@@ -406,11 +441,18 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
     callers = []
     test = None
     selected_calls = []
+    graph = lookup[revision]
     if symbol:
-        call_index = lookup[revision]
+        call_index = graph.callers
         matches = sorted(
             call_index.get(symbol.qualified_name, ()),
-            key=lambda item: (item[0] == path, item[1].owner is None, item[0], item[1].line),
+            key=lambda item: (
+                not item[1].consumed,
+                item[0] == path,
+                item[1].owner is None,
+                item[0],
+                item[1].line,
+            ),
         )
         seen = set()
         indirect_tests = []
@@ -451,6 +493,21 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
             start, end = call.import_span
             binding = evidence.add(revision, caller_path, start, end, start)
         calls.append(CallLink(identifier, call.line, callee_id, binding))
+    dependencies = []
+    if symbol:
+        for dependency_path, dependency in graph.callees(file.index, symbol):
+            if dependency != symbol:
+                dependencies.append(
+                    evidence.add(
+                        revision,
+                        dependency_path,
+                        dependency.start,
+                        dependency.end,
+                        dependency.start,
+                    )
+                )
+            if len(dependencies) == 2:
+                break
     unresolved = tuple(
         sorted(
             {
@@ -477,6 +534,7 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
         old.return_shapes if old else (),
         new.return_shapes if new else (),
         tuple(calls),
+        tuple(dependencies),
     )
 
 
@@ -502,7 +560,8 @@ def build_context(
     diagnostics, lint_partial = introduced_diagnostics(changes, base, head)
     base.finish({item.old_path for item in changed if item.old_path})
     head.finish({item.new_path for item in changed if item.new_path})
-    lookup = {"base": _callers(base), "head": _callers(head)}
+    typed, pyright_status = pyright_diagnostics(changes, base, head)
+    lookup = {"base": Dependencies(base), "head": Dependencies(head)}
     candidates = [
         candidate
         for change in changes
@@ -510,9 +569,48 @@ def build_context(
         for candidate in _candidates(change, base, head)
     ]
     candidates.sort(key=lambda item: -item.score)
+    probes = tuple(
+        probe
+        for candidate in candidates[:20]
+        if candidate.old
+        and candidate.new
+        and candidate.change.new_path
+        and (
+            probe := differential_probe(
+                candidate.change.new_path,
+                candidate.old,
+                candidate.new,
+                base.files[candidate.change.old_path],
+                head.files[candidate.change.new_path],
+                candidate.added,
+            )
+        )
+    )
     evidence = EvidenceSet(base, head, changes)
     targets = tuple(_target(candidate, evidence, lookup) for candidate in candidates)
-    budget = pack_evidence(evidence.locations.values(), counter or offline_counter())
+    counter = counter or offline_counter()
+    budget = pack_evidence(evidence.locations.values(), counter)
+    model_budget = None
+    if len(targets) > 1:
+        # Give several changed symbols a base/head window before spending on long bodies.
+        order = dict.fromkeys(
+            ref
+            for target in targets[:5]
+            for ref in (target.definition, target.base_definition)
+            if ref
+        )
+        nearby = []
+        for item in sorted(evidence.locations.values(), key=lambda item: item.id not in order):
+            start, end = max(item.start, item.focus - 8), min(item.end, item.focus + 8)
+            nearby.append(
+                replace(
+                    item,
+                    start=start,
+                    end=end,
+                    lines=item.lines[start - item.start : end - item.start + 1],
+                )
+            )
+        model_budget = pack_evidence(nearby, counter)
     counts = Counter(change.status for change in changes)
     indexing = {"base": base.stats(), "head": head.stats()}
     limited = {
@@ -525,6 +623,7 @@ def build_context(
     }
     partial = bool(
         lint_partial
+        or pyright_status in {"unavailable", "limited"}
         or counts.keys() - {"reviewed", "mechanical"}
         or any(limited.intersection(item["excluded"]) for item in indexing.values())
         or any(stage.omitted or stage.reduced for stage in (budget.review, budget.critique))
@@ -538,5 +637,8 @@ def build_context(
         indexing,
         targets,
         budget,
-        diagnostics,
+        (*diagnostics, *typed),
+        pyright_status,
+        probes,
+        model_budget,
     )

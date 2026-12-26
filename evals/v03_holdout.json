@@ -1,0 +1,27 @@
+[
+  {
+    "id": "pluggy-warning-frame",
+    "repo": "pytest-dev/pluggy",
+    "bug": ["4576615936e88380c9b7735a31de1d6a103264ff", "e77787bb8fb91d797b315a482216ee1b11bfc5ee"],
+    "control_fix": "0f2614d1ce5cf00200e1faf7c937f1d9c3346d2a",
+    "path": "src/pluggy/_hooks.py",
+    "markers": ["def _verify_all_args_are_provided", "self._verify_all_args_are_provided(kwargs)", "warnings.warn("],
+    "oracle": "Extracting missing-argument validation adds a call frame. Keeping stacklevel=2 attributes the warning to pluggy instead of its caller. The upstream fix changes it to 3 and adds a filename assertion."
+  },
+  {
+    "id": "click-progress-length-hint",
+    "repo": "pallets/click",
+    "control_fix": "8b0531125943af4a40bad2bd3166940f7f2f4050",
+    "path": "click/_termui_impl.py",
+    "markers": ["except TypeError:"],
+    "oracle": "A length lookup that raises AttributeError must fall through to the hint path. The old except TypeError lets AttributeError escape."
+  },
+  {
+    "id": "attrs-slotted-property-super",
+    "repo": "python-attrs/attrs",
+    "control_fix": "9de675f4b4289b218913bd642c1c59ac376df34f",
+    "path": "src/attr/_make.py",
+    "markers": ["elif isinstance(item, property):", "closure_cells = getattr(item.fget"],
+    "oracle": "The slots class replacement must rewrite the __class__ closure of a property getter that uses zero-argument super. The property object itself has no __closure__; the fix inspects fget and adds regression tests."
+  }
+]

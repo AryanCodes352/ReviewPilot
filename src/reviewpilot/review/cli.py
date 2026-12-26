@@ -9,7 +9,7 @@ from reviewpilot.context.pipeline import build_context
 from reviewpilot.review.engine import Report, run_review
 from reviewpilot.review.fixture import FAKE_COUNTER, CartFixture, fake_fixture_provider
 from reviewpilot.review.groq import GroqFreeProvider
-from reviewpilot.review.provider import ProviderError
+from reviewpilot.review.provider import GROQ_FREE_MODELS, GROQ_MODEL, ProviderError
 from reviewpilot.review.quota import Limits, Quota
 
 
@@ -19,6 +19,8 @@ def main() -> None:
     )
     parser.add_argument("--fixture", type=Path, default=Path("tests/fixtures/cart_context.json"))
     parser.add_argument("--provider", choices=("fake", "groq"), default="fake")
+    parser.add_argument("--groq-model", choices=sorted(GROQ_FREE_MODELS), default=GROQ_MODEL)
+    parser.add_argument("--compact-evidence", action="store_true")
     parser.add_argument("--confirm-free-account", action="store_true")
     parser.add_argument("--approve-public-fixture", action="store_true")
     parser.add_argument("--quota-db", type=Path, default=Path(".local/groq-quota.sqlite3"))
@@ -30,6 +32,8 @@ def main() -> None:
     parser.add_argument("--output-minute", type=int, default=8000)
     args = parser.parse_args()
     hosted = args.provider == "groq"
+    if args.compact_evidence and not hosted:
+        parser.error("--compact-evidence requires --provider groq")
     quota = None
     try:
         fixture = CartFixture(args.fixture)
@@ -46,7 +50,7 @@ def main() -> None:
             key_file = Path(".local/groq-api-key.txt")
             if not key and key_file.is_file():
                 key = key_file.read_text(encoding="utf-8").strip()
-            provider = GroqFreeProvider(key, verified_free_account=True)
+            provider = GroqFreeProvider(key, verified_free_account=True, model=args.groq_model)
             args.quota_db.parent.mkdir(parents=True, exist_ok=True)
             quota = Quota(
                 args.quota_db,
@@ -68,6 +72,7 @@ def main() -> None:
             counter=counter,
             quota=quota,
             approved_public_source=hosted,
+            pilot_protocol=args.compact_evidence,
         )
     except ProviderError as error:
         parser.exit(2, f"ReviewPilot could not start: {error.code}\n")

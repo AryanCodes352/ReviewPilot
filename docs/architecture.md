@@ -8,8 +8,8 @@ flowchart LR
     API -->|Delivery and job transaction| DB[(Neon PostgreSQL)]
     DB -->|Leased job| W[Local worker]
     W -->|Read current PR and blobs| GH
-    W --> CTX[Diff maps, Python AST and Ruff]
-    CTX --> RULE[Deterministic observations]
+    W --> CTX[Diff maps, Python AST and dependency graph]
+    CTX --> RULE[Ruff, optional Pyright, bounded AST probes]
     RULE -->|Approved public source| MODEL[Optional Groq Free review and critique]
     RULE -->|Local run| GATE[Evidence and location validation]
     MODEL --> GATE
@@ -17,6 +17,13 @@ flowchart LR
     DB -->|Reconcile and recheck revision| W
     W -->|COMMENT review, sticky summary, thread replies| GH
 ```
+
+The detection changes in v0.3.0 are available locally. The deployed worker
+continues to run the v0.2.0 scripted preview. The optional compact GPT-OSS
+protocol transmits evidence identifiers and absolute line numbers, restores
+the quotes locally, and validates both review and critique against the
+submitted evidence. The probe interpreter accepts a narrow subset of primitive
+expressions and statements. It never starts a repository program.
 
 Render's in-process worker polls during a bounded activity window after startup,
 signed intake, or an authenticated wake-up. Neon owns the job leases, retry

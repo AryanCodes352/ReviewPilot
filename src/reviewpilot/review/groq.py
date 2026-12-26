@@ -4,6 +4,7 @@ import re
 from contextlib import closing
 
 from reviewpilot.review.provider import (
+    GROQ_FREE_MODELS,
     GROQ_MODEL,
     ModelRequest,
     ModelResponse,
@@ -19,12 +20,15 @@ class GroqFreeProvider:
     model = GROQ_MODEL
     hosted = True
 
-    def __init__(self, api_key: str, *, verified_free_account: bool):
+    def __init__(self, api_key: str, *, verified_free_account: bool, model: str = GROQ_MODEL):
         if not verified_free_account:
             raise ProviderError("free_account_unverified")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", api_key):
             raise ProviderError("missing_or_invalid_api_key")
+        if model not in GROQ_FREE_MODELS:
+            raise ProviderError("model_not_allowlisted")
         self._key = api_key
+        self.model = model
 
     def _request(self, method: str, path: str, payload: dict | None = None) -> tuple[dict, dict]:
         try:

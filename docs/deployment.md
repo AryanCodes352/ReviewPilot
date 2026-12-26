@@ -2,6 +2,10 @@
 
 ## Render Free with Neon Free
 
+The active deployment remains v0.2.0. The v0.3.0 held-out run missed both
+accuracy thresholds, so keep `REVIEWPILOT_GROQ_FREE_VERIFIED=0` and retain
+the verified deployment commit. [Evaluation](evaluation.md)
+
 Use one Free web service in a Hobby workspace with no card on file and a
 separate Neon Free project. Check current bandwidth, build minutes, and
 instance hours in the workspace before deploying. The hourly wake schedule

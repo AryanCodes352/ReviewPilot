@@ -46,6 +46,24 @@ def signature(node):
     return inspect.Signature(params)
 
 
+def _consumer(call, parent, parents):
+    if isinstance(parent, ast.Assign) and parent.value == call and len(parent.targets) == 1:
+        target = parent.targets[0]
+        owner = parents.get(parent)
+        if isinstance(target, ast.Name) and isinstance(
+            owner, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            offset = owner.body.index(parent) + 1 if parent in owner.body else len(owner.body)
+            if offset < len(owner.body) and isinstance(owner.body[offset], ast.Return):
+                value = owner.body[offset].value
+                if isinstance(value, ast.BinOp) and any(
+                    isinstance(side, ast.Name) and side.id == target.id
+                    for side in (value.left, value.right)
+                ):
+                    return value
+    return parent
+
+
 def check_contracts(context: ContextReport):
     excerpts = {e.id: e for e in context.budget.review.evidence}
     findings, unsupported = [], []
@@ -123,7 +141,7 @@ def check_contracts(context: ContextReport):
             parents = {
                 child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
             }
-            parent = parents.get(call)
+            parent = _consumer(call, parents.get(call), parents)
             if (
                 "none" in target.head_returns
                 and "none" not in target.base_returns

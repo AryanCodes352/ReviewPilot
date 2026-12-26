@@ -2,7 +2,7 @@
 
 ReviewPilot is a scoped GitHub App prototype for reviewing Python pull requests. It verifies signed webhooks, queues work in PostgreSQL, retrieves changed functions and callers, and can post a comment review and one sticky summary on an explicitly approved public sandbox.
 
-**Status: research preview.** The v0.2.0 holdout caught 0 of 3 real regressions. Both earlier historical benchmark arms caught 0 of 12 target bugs. Keep human review enabled and limit the App to the sandbox.
+**Status: research preview.** The v0.3.0 holdout completed four of six comparisons and recorded zero strictly correct bug reports. One finding located a bug with an incorrect explanation, and one falsely flagged a fix. Keep human review enabled and limit the App to the sandbox. [Evaluation report](docs/evaluation.md)
 
 ReviewPilot is available under the [MIT License](LICENSE).
 
@@ -10,15 +10,34 @@ ReviewPilot is available under the [MIT License](LICENSE).
 
 ## Preview deployment
 
-[v0.2.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.2.0) · [Sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/1) · [Render health](https://reviewpilot-preview.onrender.com/healthz)
+[v0.3.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.3.0) · [Sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/1) · [Render health](https://reviewpilot-preview.onrender.com/healthz)
 
 The ₹0 preview runs on Render Free with an isolated Neon Free database. Render
 can sleep on idle, and the hourly recovery workflow checks for missed sandbox
-deliveries. The worker uses scripted responses in the hosted preview.
+deliveries. The hosted preview stays on the verified v0.2.0 deployment with
+scripted responses. v0.3.0 is available for local evaluation.
 
 In the live cutover test, a deliberately missed sandbox delivery was recovered.
 The recovered and repeat deliveries both returned HTTP 202. Neon recorded one
 completed job, and the service rejected unsigned webhooks with HTTP 401.
+
+## Local v0.3.0 analysis
+
+The context engine follows statically resolved imports, re-exports, callers,
+and direct dependencies. Ruff and optional Pyright compare base and head and
+keep new diagnostics on verified changed lines. A bounded AST interpreter can
+probe small functions with primitive inputs and suggest an assertion when a
+new exception appears. Generated tests and repository code are never executed
+by this interpreter. Dynamic calls and unsupported expressions can lead to
+abstention.
+
+To enable the optional, pinned Pyright analyzer locally, use Node.js and run
+these PowerShell commands before `reviewpilot-context` or the evaluation runner.
+
+```powershell
+npm install --prefix .local/v03-tools --ignore-scripts --no-fund pyright@1.1.407
+$env:REVIEWPILOT_PYRIGHT_JS = (Resolve-Path .local/v03-tools/node_modules/pyright/index.js).Path
+```
 
 ## Run locally
 
