@@ -3,9 +3,9 @@
     "id": "click-missing-allowed-path",
     "repository": "pallets/click",
     "fix": "fab5356b61c4f5d91e5f75b972c2d6cd9c4ecc69",
-    "oracle": "An allowed dash denotes standard input or output and bypasses os.stat. With file_okay=False or dir_okay=False the buggy code subsequently reads the unbound st variable. The fix keeps those checks in the non-dash branch.",
+    "oracle": "With file_okay=True, allow_dash=True and dir_okay=False, a dash bypasses os.stat. The buggy code subsequently reads the unbound st variable in the directory check. The fix keeps that check in the non-dash branch.",
     "target": "click/types.py",
-    "marker": "stat.S_ISREG(st.st_mode)"
+    "marker": "stat.S_ISDIR(st.st_mode)"
   },
   {
     "id": "attrs-retain-namedtuple",

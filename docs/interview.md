@@ -18,3 +18,8 @@
   from scripted evidence, so it demonstrates the workflow rather than model accuracy.
 - Before expanding scope, independently verify historical labels, measure coverage of
   decision-critical caller and test evidence, and rerun a held-out evaluation.
+- In v0.2.0, the Render Free web process wakes on traffic. A GitHub workflow requests
+  bounded recovery hourly because GitHub does not resend failed deliveries automatically.
+  PostgreSQL leases and quota reservations survive an instance restart.
+- Ruff runs selected correctness rules against both Python revisions in isolation.
+  Only diagnostics on verified added lines that were absent on base become observations.

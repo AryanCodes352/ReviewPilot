@@ -2,11 +2,13 @@
 
 ```mermaid
 flowchart LR
-    GH[GitHub App] -->|Signed HTTPS event| API[FastAPI webhook]
-    API -->|Delivery and job transaction| DB[(PostgreSQL)]
+    GH[GitHub App] -->|Signed HTTPS event| API[FastAPI on Render Free]
+    S[Hourly GitHub Actions workflow] -->|Authenticated recovery request| API
+    API -->|Bounded redelivery request| GH
+    API -->|Delivery and job transaction| DB[(Neon PostgreSQL)]
     DB -->|Leased job| W[Local worker]
     W -->|Read current PR and blobs| GH
-    W --> CTX[Diff maps and Python AST]
+    W --> CTX[Diff maps, Python AST and Ruff]
     CTX --> RULE[Deterministic observations]
     RULE -->|Approved public source| MODEL[Optional Groq Free review and critique]
     RULE -->|Local run| GATE[Evidence and location validation]
@@ -15,6 +17,11 @@ flowchart LR
     DB -->|Reconcile and recheck revision| W
     W -->|COMMENT review, sticky summary, thread replies| GH
 ```
+
+Render's in-process worker polls during a bounded activity window after startup,
+signed intake, or an authenticated wake-up. Neon owns the job leases, retry
+reservations, publication state, and Groq quota ledger across restarts. Local
+development can still use the standalone worker and SQLite quota ledger.
 
 The live sandbox smoke test used scripted model responses. The optional Groq
 adapter requires an explicitly approved public repository, a verified Free account,

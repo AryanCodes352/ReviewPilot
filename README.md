@@ -1,8 +1,8 @@
 # ReviewPilot
 
-ReviewPilot is a local-first GitHub App prototype for reviewing Python pull requests. It verifies signed webhooks, queues work in PostgreSQL, retrieves changed functions and callers, and can post a comment review and one sticky summary on an explicitly approved public sandbox.
+ReviewPilot is a scoped GitHub App prototype for reviewing Python pull requests. It verifies signed webhooks, queues work in PostgreSQL, retrieves changed functions and callers, and can post a comment review and one sticky summary on an explicitly approved public sandbox.
 
-**Status: research preview.** Both historical benchmark arms caught 0 of 12 target bugs. Keep human review enabled and limit the App to the sandbox.
+**Status: research preview.** The v0.2.0 holdout caught 0 of 3 real regressions. Both earlier historical benchmark arms caught 0 of 12 target bugs. Keep human review enabled and limit the App to the sandbox.
 
 ReviewPilot is available under the [MIT License](LICENSE).
 
@@ -10,14 +10,15 @@ ReviewPilot is available under the [MIT License](LICENSE).
 
 ## Preview deployment
 
-[v0.1.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.1.0) · [Sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/1) · [Temporary health endpoint](https://giving-honolulu-polished-dark.trycloudflare.com/healthz)
+[v0.2.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.2.0) · [Sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/1) · [Render health](https://reviewpilot-preview.onrender.com/healthz)
 
-The ₹0 preview runs on a workstation with local PostgreSQL, a sandbox-only
-GitHub App and a Cloudflare Quick Tunnel. The health endpoint is available
-while that session runs and its URL can change on restart. The demo worker
-uses scripted responses with no hosted model calls. Two signed GitHub
-redeliveries returned HTTP 202 and produced one completed job. An unsigned
-request returned HTTP 401.
+The ₹0 preview runs on Render Free with an isolated Neon Free database. Render
+can sleep on idle, and the hourly recovery workflow checks for missed sandbox
+deliveries. The worker uses scripted responses in the hosted preview.
+
+In the live cutover test, a deliberately missed sandbox delivery was recovered.
+The recovered and repeat deliveries both returned HTTP 202. Neon recorded one
+completed job, and the service rejected unsigned webhooks with HTTP 401.
 
 ## Run locally
 

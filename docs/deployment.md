@@ -1,5 +1,48 @@
 # ₹0 sandbox deployment
 
+## Render Free with Neon Free
+
+Use one Free web service in a Hobby workspace with no card on file and a
+separate Neon Free project. Check current bandwidth, build minutes, and
+instance hours in the workspace before deploying. The hourly wake schedule
+uses the existing public GitHub repository and a standard GitHub-hosted runner.
+Render may sleep and suspend service when the workspace hits a free limit.
+Neon provides the persistent queue, publication intents, redelivery budgets,
+and model quota ledger. [Render Free](https://render.com/docs/free) · [Neon plans](https://neon.com/docs/introduction/plans) · [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+
+1. Select the Free web service plan and the same region as the dedicated Neon
+   project. Use the build and start commands from `render.yaml` and pin the
+   branch or commit. Disable automatic deploys to avoid rebuilding on doc edits.
+2. Store the database URL (`postgresql+psycopg`, `sslmode=verify-full`,
+   `sslrootcert=/etc/ssl/certs/ca-certificates.crt`, `channel_binding=require`),
+   base64-encoded App PEM, webhook secret, and independent
+   recovery token in Render's environment settings. Use the sandbox identifiers
+   in `render.yaml`. Keep `REVIEWPILOT_GROQ_FREE_VERIFIED=0` for scripted testing.
+3. Use `/healthz` for Render's liveness check. Use `/readyz` after deployment to
+   check that migrations and scoped registration completed. The readiness check
+   touches Neon, so use it for verification and troubleshooting.
+4. Only after readiness, point the sandbox GitHub App to
+   `https://<service>.onrender.com/webhooks/github` with SSL verification enabled.
+   Store `REVIEWPILOT_RECOVERY_URL` (the HTTPS `/ops/recover` endpoint) and
+   `REVIEWPILOT_RECOVERY_TOKEN` as the GitHub repository variable and Actions
+   secret respectively. Run the workflow once and check GitHub's delivery page
+   and the worker logs. Render starts one in-process worker to stay on Free.
+
+GitHub times out after about ten seconds and does not retry failed webhooks by
+itself. The hourly workflow wakes Render and requests bounded recovery. The
+worker checks GitHub's 100 most recent delivery attempts, reserves each attempt
+in Neon, and asks GitHub to re-sign and redeliver up to four eligible sandbox
+events per scan. Leased work resumes after expiry. Recovery depends on GitHub's
+delivery history, scheduled workflow availability, and free capacity on both
+services. Resolve missing history or signature errors through the GitHub App
+dashboard. Keep the app on the public sandbox PR. [Failed delivery handling](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries) · [GitHub Actions schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+For rollback, suspend the ReviewPilot service and set the prior callback in
+the GitHub App. Remove the ReviewPilot recovery URL variable to disable its
+scheduled requests. Retain the dedicated Neon database so the queue can resume.
+
+## Local fallback for development
+
 This runbook uses an existing workstation, local PostgreSQL, a GitHub App on one
 public test repository, and a temporary Cloudflare Quick Tunnel. The scripted
 demo makes zero inference calls. Keep this a time-boxed preview with human review.
