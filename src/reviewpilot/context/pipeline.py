@@ -12,7 +12,9 @@ from reviewpilot.context.budget import (
     pack_evidence,
 )
 from reviewpilot.context.diff import Patch, PatchError, parse_patch
+from reviewpilot.context.exception_routes import ExceptionRoute, changed_routes
 from reviewpilot.context.pyright_scan import introduced_diagnostics as pyright_diagnostics
+from reviewpilot.context.python_contract import CallProof, prove_imported_calls
 from reviewpilot.context.ruff_scan import Diagnostic, introduced_diagnostics
 from reviewpilot.context.source import (
     Blob,
@@ -185,6 +187,7 @@ class CallLink:
     line: int
     callee: str
     binding: str | None
+    receiver: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,6 +207,8 @@ class Target:
     head_returns: tuple[str, ...] = ()
     calls: tuple[CallLink, ...] = ()
     dependencies: tuple[str, ...] = ()
+    previous_region: str | None = None
+    exception_routes: tuple[ExceptionRoute, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -220,6 +225,8 @@ class ContextReport:
     pyright: str = "disabled"
     probes: tuple[BehaviorProbe, ...] = ()
     model_budget: Budget | None = None
+    call_proofs: tuple[tuple[CallProof, str, str, str], ...] = ()
+    proof_evidence: tuple[Evidence, ...] = ()
 
 
 def _inspect(change: FileChange, base: Snapshot, head: Snapshot) -> ChangedFile:
@@ -420,6 +427,30 @@ def _candidates(change: ChangedFile, base: Snapshot, head: Snapshot) -> list[Can
     return results
 
 
+def _previous_region(candidate, evidence):
+    """Find a prior owner for unchanged lines carried into a new definition."""
+    change, symbol = candidate.change, candidate.new
+    if candidate.old or not symbol or not change.old_path:
+        return None
+    previous = evidence.snapshots["base"].files[change.old_path]
+    matches = defaultdict(list)
+    for hunk in change.patch.hunks:
+        for row in hunk.lines:
+            if row.kind == "context" and row.text.strip() and symbol.start <= row.new <= symbol.end:
+                owner = _touched(previous.index.symbols, row.old)
+                if owner:
+                    matches[owner].append(row.old)
+    if len(matches) != 1:
+        return None
+    owner, lines = next(iter(matches.items()))
+    if len(lines) < 2:
+        return None
+    center = lines[len(lines) // 2]
+    return evidence.add(
+        "base", change.old_path, max(owner.start, center - 8), min(owner.end, center + 8), center
+    )
+
+
 def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target:
     old, new = candidate.old, candidate.new
     old_path, new_path = candidate.change.old_path, candidate.change.new_path
@@ -492,7 +523,7 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
         if call.import_span:
             start, end = call.import_span
             binding = evidence.add(revision, caller_path, start, end, start)
-        calls.append(CallLink(identifier, call.line, callee_id, binding))
+        calls.append(CallLink(identifier, call.line, callee_id, binding, call.receiver))
     dependencies = []
     if symbol:
         for dependency_path, dependency in graph.callees(file.index, symbol):
@@ -519,6 +550,16 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
             }
         )
     )
+    routes = ()
+    if old and new and (old_id or head_id):
+        routes = changed_routes(
+            evidence.snapshots["base"].files[old_path],
+            evidence.snapshots["head"].files[new_path],
+            old,
+            new,
+            removed,
+            added,
+        )
     return Target(
         symbol.qualified_name if symbol else "<module>",
         path,
@@ -535,6 +576,8 @@ def _target(candidate: Candidate, evidence: EvidenceSet, lookup: dict) -> Target
         new.return_shapes if new else (),
         tuple(calls),
         tuple(dependencies),
+        _previous_region(candidate, evidence),
+        routes,
     )
 
 
@@ -596,7 +639,7 @@ def build_context(
         order = dict.fromkeys(
             ref
             for target in targets[:5]
-            for ref in (target.definition, target.base_definition)
+            for ref in (target.definition, target.base_definition, target.previous_region)
             if ref
         )
         nearby = []
@@ -628,6 +671,24 @@ def build_context(
         or any(limited.intersection(item["excluded"]) for item in indexing.values())
         or any(stage.omitted or stage.reduced for stage in (budget.review, budget.critique))
     )
+    proofs = []
+    proof_refs = set()
+    for candidate in candidates[:20]:
+        if not candidate.new:
+            continue
+        for proof in prove_imported_calls(
+            candidate, base, head, lookup["head"].callers[candidate.new.qualified_name][:10]
+        ):
+            refs = tuple(
+                evidence.add(revision, path, line, line, line)
+                for revision, path, line in (
+                    ("head", proof.path, proof.line),
+                    ("base", proof.path, proof.base_line),
+                    ("head", proof.caller_path, proof.caller_line),
+                )
+            )
+            proof_refs.update(refs)
+            proofs.append((proof, *refs))
     return ContextReport(
         source.merge_base,
         source.head,
@@ -641,4 +702,6 @@ def build_context(
         pyright_status,
         probes,
         model_budget,
+        tuple(proofs),
+        tuple(item for item in evidence.locations.values() if item.id in proof_refs),
     )

@@ -1,5 +1,26 @@
 # ReviewPilot v0.3.0 preview
 
+## Diagnostic review preview branch
+
+- Compare new Ruff and Pyright diagnostics against the pinned merge base.
+- Publish an exact inline comment when the reported line was added. Report
+  diagnostics on unchanged lines in the PR summary.
+- Limit the live sandbox to two validated diagnostic rules and Groq Free
+  repair advice to Ruff undefined names. The worker keeps suggested edits
+  advisory. [Coverage and release limits](diagnostic-coverage.md)
+
+## Unreleased Python candidate
+
+- Added bounded, base/head verification for a subset of Python cross-file call
+  regressions, with explicit abstention and source-anchored repair guidance.
+- Added an optional Groq Free explanation step for verified findings, behind the
+  existing public-source approval and quota controls.
+- Preserved the previous benchmarks, including the frozen 0/9 strict recall
+  result. The fresh historical trial did not validate the scoped candidate for
+  hosted release. [Evaluation](python-evaluation.md)
+- The branch is ready for local inspection and demonstration. Publishing and
+  deployment require review and passing the documented validation gate.
+
 ReviewPilot is a scoped Python PR review prototype. It verifies GitHub App
 events, queues jobs in PostgreSQL, and uses diff and Python AST evidence to
 anchor sandbox comments. The worker reconciles retries, checks the PR revision

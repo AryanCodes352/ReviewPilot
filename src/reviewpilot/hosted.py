@@ -18,6 +18,7 @@ from reviewpilot.jobs.cli import analyzer
 from reviewpilot.jobs.queue import Queue
 from reviewpilot.jobs.recovery import recover_deliveries
 from reviewpilot.jobs.worker import ReviewDeferred, Worker
+from reviewpilot.review.diagnostics import SANDBOX_AI_RULES, SANDBOX_RULES
 from reviewpilot.review.engine import run_review
 from reviewpilot.review.groq import GroqFreeProvider
 from reviewpilot.review.quota import Limits, PostgresQuota
@@ -149,7 +150,12 @@ def hosted_app():
     owner, name = os.environ["REVIEWPILOT_SANDBOX"].split("/")
     if name != "reviewpilot-sandbox" or not COMPONENT.fullmatch(owner) or owner in {".", ".."}:
         raise RuntimeError("Hosted scope must be an explicitly configured public sandbox")
+    use_diagnostics = os.environ.get("REVIEWPILOT_DIAGNOSTICS") == "1"
     use_groq = os.environ.get("REVIEWPILOT_GROQ_FREE_VERIFIED") == "1"
+    if use_groq and not use_diagnostics:
+        raise RuntimeError("Hosted Groq is limited to diagnostic explanations")
+    if use_groq and not os.environ.get("REVIEWPILOT_PYRIGHT_JS"):
+        raise RuntimeError("Hosted diagnostic inference requires pinned Pyright")
     scope = Repository(
         int(os.environ["REVIEWPILOT_REPO_ID"]),
         int(os.environ["REVIEWPILOT_INSTALLATION_ID"]),
@@ -167,7 +173,11 @@ def hosted_app():
     engine = sa.create_engine(
         url, pool_pre_ping=True, pool_size=2, max_overflow=0, connect_args={"connect_timeout": 5}
     )
-    review = analyzer(SimpleNamespace(groq_free=False, synthetic_cart=True))
+    review = analyzer(
+        SimpleNamespace(
+            groq_free=False, synthetic_cart=not use_diagnostics, diagnostics=use_diagnostics
+        )
+    )
     if use_groq:
         provider = GroqFreeProvider(os.environ["GROQ_API_KEY"], verified_free_account=True)
         quota = PostgresQuota(
@@ -184,6 +194,9 @@ def hosted_app():
                 quota=quota,
                 counter=counter,
                 approved_public_source=repository.hosted_ai_allowed,
+                mode="diagnostics_ai",
+                diagnostic_rules=SANDBOX_RULES,
+                diagnostic_ai_rules=SANDBOX_AI_RULES,
             )
             if report.reason in DEFER_SECONDS:
                 raise ReviewDeferred(report.reason, DEFER_SECONDS[report.reason])

@@ -28,6 +28,7 @@ class Call:
     target: str | None
     import_span: tuple[int, int] | None = None
     consumed: bool = False
+    receiver: bool = False
 
 
 @dataclass(frozen=True)
@@ -302,18 +303,47 @@ class Indexer(ast.NodeVisitor):
 
     def visit_Call(self, node: ast.Call) -> None:
         target, import_span = self.resolve(node.func)
+        receiver = None if target else self._receiver_target(node.func)
         parent = self.parents_of.get(node)
         self.calls.append(
             Call(
                 node.lineno,
                 node.end_lineno,
                 self.owner,
-                target,
+                target or receiver,
                 import_span,
                 isinstance(parent, (ast.BinOp, ast.Compare, ast.Subscript)),
+                receiver is not None,
             )
         )
         self.generic_visit(node)
+
+    def _receiver_target(self, expression):
+        if not (isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name)):
+            return None
+        ancestor = self.parents_of.get(expression)
+        while ancestor is not None and not isinstance(
+            ancestor, (*FUNCTION, ast.Lambda, ast.ClassDef)
+        ):
+            ancestor = self.parents_of.get(ancestor)
+        if (
+            not isinstance(ancestor, FUNCTION)
+            or ancestor.decorator_list
+            or not isinstance(self.parents_of.get(ancestor), ast.ClassDef)
+            or not self.owner
+        ):
+            return None
+        positional = [*ancestor.args.posonlyargs, *ancestor.args.args]
+        kind, bindings = self.scopes[-1]
+        name = expression.value.id
+        if (
+            kind != "function"
+            or not positional
+            or positional[0].arg != name
+            or bindings.names.get(name) != [None]
+        ):
+            return None
+        return self.owner.qualified_name.rpartition(".")[0] + "." + expression.attr
 
 
 def index_python(path: str, source: str) -> FileIndex:

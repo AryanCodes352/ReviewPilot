@@ -1,0 +1,102 @@
+[
+  {
+    "id": "click-default-comparison",
+    "repository": "pallets/click",
+    "fix": "1458800409ed12076f18451889b0857db36aa522",
+    "path": "src/click/core.py",
+    "witness": "tests/test_options.py:test_show_default_with_empty_string",
+    "behavior": "Help rendering compares a non-string default with an empty string and raises ValueError through its equality override. The fix restricts the equality check to strings.",
+    "scope": "out_of_scope",
+    "boundary": "Method and overloaded equality on a custom object."
+  },
+  {
+    "id": "click-shared-missing-default",
+    "repository": "pallets/click",
+    "fix": "27aaed3fe5bcd6adedd6e91de234914af9859cf1",
+    "path": "src/click/core.py",
+    "witness": "tests/test_defaults.py:test_shared_param_prefers_first_default",
+    "behavior": "An absent flag is converted to None too early and occupies a shared parameter slot, hiding another flag's explicit default.",
+    "scope": "out_of_scope",
+    "boundary": "Sentinel lifecycle and shared mutable state across parser methods."
+  },
+  {
+    "id": "click-help-argument-collision",
+    "repository": "pallets/click",
+    "fix": "b67832c2167e5b0ff6764a8c04a0a9087e697b5a",
+    "path": "src/click/core.py",
+    "witness": "tests/test_basic.py:test_param_named_help",
+    "behavior": "A user parameter named help collides with generated help plumbing. The fix reserves a distinct internal name and preserves user input.",
+    "scope": "out_of_scope",
+    "boundary": "Dynamic command parameter registration and method calls."
+  },
+  {
+    "id": "attrs-generated-keyword-default",
+    "repository": "python-attrs/attrs",
+    "fix": "09161fc9181bf94aa3bbc5509c663d736a9553dc",
+    "path": "src/attr/_make.py",
+    "witness": "tests/test_make.py:test_pre_init_kw_only_work_with_defaults",
+    "behavior": "The generated pre-init call repeats a keyword default expression as part of forwarding, invalidating generated Python. The fixed call forwards the parameter's bare name.",
+    "scope": "out_of_scope",
+    "boundary": "Generated source and keyword-only forwarding."
+  },
+  {
+    "id": "attrs-unhashable-validator",
+    "repository": "python-attrs/attrs",
+    "fix": "fd7538f0e23a49ec34b636484de2d1b4b690c7fb",
+    "path": "src/attr/validators.py",
+    "witness": "tests/test_validators.py:test_is_hashable",
+    "behavior": "Hashing a field with a validator backed by a set fails in include or exclude filtering. The fix converts the options to a tuple for hashing.",
+    "scope": "out_of_scope",
+    "boundary": "Container hashing through generated methods and downstream filters."
+  },
+  {
+    "id": "attrs-converter-adapter",
+    "repository": "python-attrs/attrs",
+    "fix": "6fda0a4e086b56d7058855e4c15112c8f58de74c",
+    "path": "src/attr/_make.py",
+    "witness": "tests/test_converters.py:test_works_as_adapter",
+    "behavior": "A converter used outside normal initialization lacks the appropriate callable adapter and argument routing. The fix exposes an adapter with the appropriate call shape.",
+    "scope": "out_of_scope",
+    "boundary": "Callable objects, generated adapters, and conversion pipelines."
+  },
+  {
+    "id": "attrs-converter-tuple-stub",
+    "repository": "python-attrs/attrs",
+    "fix": "ce358ed0e6c4bf38a46efa51cc03a02164e2795d",
+    "path": "src/attrs/__init__.pyi",
+    "witness": "tests/test_pyright.py:test_pyright_field_converters_tuple",
+    "behavior": "The one-element tuple annotation rejects a field with two valid converters. The variadic tuple annotation accepts that argument.",
+    "scope": "out_of_scope",
+    "boundary": "Type stub and overload resolution."
+  },
+  {
+    "id": "pluggy-impostor-value-tracing",
+    "repository": "pytest-dev/pluggy",
+    "fix": "d57da1442a474789b2b7a09dfbcddeba3482aabc",
+    "path": "src/pluggy/_tracing.py",
+    "witness": "testing/test_tracer.py:test_tracing_impostor_value_is_traced_as_itself",
+    "behavior": "The tracer takes the string or mapping path for an object masquerading as that type via __class__ and can crash, preventing a valid hook result.",
+    "scope": "out_of_scope",
+    "boundary": "Object identity emulation, methods and tracing dispatch."
+  },
+  {
+    "id": "pluggy-instance-callable-binding",
+    "repository": "pytest-dev/pluggy",
+    "fix": "aa6e1f43a240b4aea292c576994d214d5aa1d4ff",
+    "path": "src/pluggy/_manager.py",
+    "witness": "testing/test_pluginmanager.py:test_register_instance_attribute_function_is_not_bound",
+    "behavior": "A callable stored on a plugin instance is incorrectly bound, adding the plugin as its first argument. The fixed lookup retains the callable as stored.",
+    "scope": "out_of_scope",
+    "boundary": "Instance attribute lookup and descriptor binding."
+  },
+  {
+    "id": "pluggy-cython-hook-discovery",
+    "repository": "pytest-dev/pluggy",
+    "fix": "c1b178bfe5d913d3fed58bb4848ceefe281c18e9",
+    "path": "src/pluggy/_manager.py",
+    "witness": "testing/test_compiled.py:test_cython_hookimpl",
+    "behavior": "The FunctionType check drops a Cython-compiled hook implementation. The fix recognizes its compiled callable shape so the registered hook can run.",
+    "scope": "out_of_scope",
+    "boundary": "Compiled callable discovery and C-level descriptors."
+  }
+]

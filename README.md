@@ -6,6 +6,29 @@ ReviewPilot is a scoped GitHub App prototype for reviewing Python pull requests.
 
 ReviewPilot is available under the [MIT License](LICENSE).
 
+## Diagnostic review preview
+
+The new diagnostic mode compares Ruff and Pyright reports on pinned base and
+head revisions. It detected all six expected diagnostic locations across
+three historical fixes and flagged none of the three matched controls. The
+restricted sandbox policy publishes Ruff undefined names and Pyright possibly
+unbound variables. Groq Free adds advisory explanation and repair text to
+Ruff undefined-name reports. [Measured coverage and limitations](docs/diagnostic-coverage.md)
+
+## Python evidence-first candidate
+
+The local candidate demonstrates concrete Python runtime regressions before it
+creates an inline finding. It checks a small subset of primitive expressions and
+direct imported calls across pinned base and head snapshots. Its findings show
+the changed line, the caller or base witness, the resulting exception, and a
+repair with a regression assertion. Ruff and Pyright diagnostics help prioritize
+verified findings. Insufficient evidence produces an explicit abstention.
+
+The deterministic reviewer caught all three synthetic development bugs and
+flagged none of their controls. It abstained on all six fresh historical
+comparisons. The hosted review remains scripted. The candidate is available
+for local review only. [Evaluation](docs/python-evaluation.md) · [Reproducible demo](docs/demo.md)
+
 [Architecture](docs/architecture.md) · [Evaluation report](docs/evaluation.md) · [Demo walkthrough](docs/demo.md) · [Interview notes](docs/interview.md) · [₹0 deployment runbook](docs/deployment.md) · [Release notes](docs/release.md)
 
 ## Preview deployment
