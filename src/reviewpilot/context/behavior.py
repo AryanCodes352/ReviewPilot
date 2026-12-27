@@ -28,6 +28,13 @@ class Unsupported(Exception):
     pass
 
 
+def bounded_function(node):
+    nodes = list(ast.walk(node))
+    return len(nodes) <= 160 and not any(
+        isinstance(item, (ast.Yield, ast.YieldFrom, ast.Global, ast.Nonlocal)) for item in nodes
+    )
+
+
 @dataclass(frozen=True)
 class BehaviorProbe:
     path: str
@@ -37,6 +44,7 @@ class BehaviorProbe:
     baseline: str
     error: str
     test: str
+    base_line: int
 
 
 def _bounded(value):
@@ -76,12 +84,16 @@ def _body(nodes, variables, offset):
     for node in nodes:
         try:
             if isinstance(node, ast.Return):
-                return True, _expr(node.value, variables) if node.value else None
+                return (
+                    True,
+                    _expr(node.value, variables) if node.value else None,
+                    offset + node.lineno - 1,
+                )
             if isinstance(node, ast.If):
                 branch = node.body if _expr(node.test, variables) else node.orelse
-                returned, value = _body(branch, variables, offset)
+                returned, value, line = _body(branch, variables, offset)
                 if returned:
-                    return returned, value
+                    return returned, value, line
             elif (
                 isinstance(node, ast.Assign)
                 and len(node.targets) == 1
@@ -95,8 +107,8 @@ def _body(nodes, variables, offset):
             ):
                 raise Unsupported
         except (TypeError, ZeroDivisionError) as error:
-            return True, (type(error).__name__, offset + node.lineno - 1)
-    return False, None
+            return True, (type(error).__name__, offset + node.lineno - 1), offset + node.lineno - 1
+    return False, None, None
 
 
 def _function(lines):
@@ -113,7 +125,7 @@ def _function(lines):
         or args.vararg
         or args.kwarg
         or fn.decorator_list
-        or len(list(ast.walk(fn))) > 160
+        or not bounded_function(fn)
     ):
         raise Unsupported
     return fn, positional[0].arg
@@ -138,8 +150,10 @@ def differential_probe(path, old, new, before, after, changed):
         current, new_parameter = _function(after.lines[new.start - 1 : new.end])
         for value in _sample(current):
             try:
-                old_ran, old_value = _body(previous.body, {old_parameter: value}, old.start)
-                ran, result = _body(current.body, {new_parameter: value}, new.start)
+                old_ran, old_value, base_line = _body(
+                    previous.body, {old_parameter: value}, old.start
+                )
+                ran, result, _ = _body(current.body, {new_parameter: value}, new.start)
             except Unsupported:
                 continue
             if old_ran and not isinstance(old_value, tuple) and ran and isinstance(result, tuple):
@@ -153,6 +167,7 @@ def differential_probe(path, old, new, before, after, changed):
                         repr(old_value),
                         error,
                         f"assert {new.name}({value!r}) == {old_value!r}",
+                        base_line,
                     )
     except (Unsupported, SyntaxError, RecursionError, ValueError):
         return None

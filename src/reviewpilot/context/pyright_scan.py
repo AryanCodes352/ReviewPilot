@@ -7,13 +7,15 @@ from collections import Counter
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
-from reviewpilot.context.ruff_scan import Diagnostic
+from reviewpilot.context.ruff_scan import diagnostic
 
 RULES = {
     "reportArgumentType",
+    "reportAssignmentType",
     "reportCallIssue",
     "reportOptionalMemberAccess",
     "reportOptionalOperand",
+    "reportPossiblyUnboundVariable",
     "reportReturnType",
     "reportUnboundVariable",
 }
@@ -22,12 +24,27 @@ RULES = {
 def _safe(path):
     parts = PurePosixPath(path).parts
     return bool(parts) and all(
-        part not in {".", "..", "/"} and all(char not in part for char in "\\:<>") for part in parts
+        part not in {".", "..", "/"}
+        and not part.endswith((".", " "))
+        and PurePosixPath("placeholder", part).name.split(".")[0].upper()
+        not in {
+            "CON",
+            "PRN",
+            "AUX",
+            "NUL",
+            "CONIN$",
+            "CONOUT$",
+            *(f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in "123456789¹²³"),
+        }
+        and all(ord(char) >= 32 and char not in '\\:<>|"*?' for char in part)
+        for part in parts
     )
 
 
 def _scan(root, processor, files, paths):
     root.mkdir()
+    if len({path.casefold() for path in files}) != len(files):
+        raise ValueError("Ambiguous snapshot paths")
     for path, item in files.items():
         if not _safe(path) or item.index is None:
             continue
@@ -110,6 +127,6 @@ def introduced_diagnostics(changes, base, head):
         key = (changed.old_path, rule, message)
         if counts[key]:
             counts[key] -= 1
-        elif changed.patch.anchor("RIGHT", line):
-            diagnostics.append(Diagnostic(f"pyright_{rule}", path, line, message))
+        else:
+            diagnostics.append(diagnostic(f"pyright_{rule}", path, line, message, changed, head))
     return tuple(diagnostics), "limited" if len(limited) < len(eligible) else "ran"

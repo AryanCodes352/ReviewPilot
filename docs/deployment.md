@@ -1,10 +1,40 @@
 # ₹0 sandbox deployment
 
+## v0.4.0 hosted diagnostic mode
+
+Reuse only the existing ReviewPilot Render Free service and its separate Neon
+Free database. Verify the workspace has no payment card and usage is below
+free allowances. Deploy the merged v0.4.0 commit, and keep automatic deploys
+off. Use the existing webhook and recovery secrets.
+
+Configure the sandbox PR number for the approved diagnostic demo. Signed Issue
+comment deliveries are supported when subscribed. The authenticated recovery
+job also checks up to 30 recent comments on that PR without widening the
+App's webhook subscriptions.
+Store `GROQ_API_KEY` in the Render service as a secret from the verified Groq
+Free organization. Set `REVIEWPILOT_DIAGNOSTICS=1` and
+`REVIEWPILOT_GROQ_FREE_VERIFIED=1` only for that service.
+
+A maintainer posts the exact head SHA followed by the exact base SHA:
+
+```text
+@reviewpilot-aryancodes352 review <head-sha> <base-sha>
+```
+
+The worker re-reads the comment and checks maintainer permissions and both
+revisions before analysis and again before model dispatch and publication.
+Opening or synchronizing a PR cannot authorize inference. The hosted worker
+publishes only Ruff F821 with advisory Groq Free repair text. Postgres caps
+usage at 2 requests per minute, 12 requests per day, 4,000 tokens per minute
+and 12,000 tokens per day, with backpressure on provider limits. Disable
+`REVIEWPILOT_GROQ_FREE_VERIFIED` for immediate configuration rollback.
+
 ## Render Free with Neon Free
 
-The active deployment remains v0.2.0. The v0.3.0 held-out run missed both
-accuracy thresholds, so keep `REVIEWPILOT_GROQ_FREE_VERIFIED=0` and retain
-the verified deployment commit. [Evaluation](evaluation.md)
+The v0.2.0 scripted deployment is the rollback point. The v0.3.0 held-out
+run missed both accuracy thresholds. Keep
+`REVIEWPILOT_GROQ_FREE_VERIFIED=0` on scripted deployments.
+[Evaluation](evaluation.md)
 
 Use one Free web service in a Hobby workspace with no card on file and a
 separate Neon Free project. Check current bandwidth, build minutes, and

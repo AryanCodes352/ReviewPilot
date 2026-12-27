@@ -5,6 +5,7 @@ import os
 import re
 import time
 from base64 import b64decode
+from datetime import UTC, datetime, timedelta
 from threading import Condition, Event, Thread
 from types import SimpleNamespace
 
@@ -13,11 +14,13 @@ from sqlalchemy.dialects.postgresql import insert
 
 from reviewpilot.api import create_app
 from reviewpilot.context.budget import offline_counter
+from reviewpilot.events import approved_revision_pair
 from reviewpilot.github.client import COMPONENT, GitHubApp, GitHubError, Repository
 from reviewpilot.jobs.cli import analyzer
 from reviewpilot.jobs.queue import Queue
 from reviewpilot.jobs.recovery import recover_deliveries
 from reviewpilot.jobs.worker import ReviewDeferred, Worker
+from reviewpilot.review.diagnostics import SANDBOX_AI_RULES
 from reviewpilot.review.engine import run_review
 from reviewpilot.review.groq import GroqFreeProvider
 from reviewpilot.review.quota import Limits, PostgresQuota
@@ -94,6 +97,18 @@ class HostedRunner:
                 )
                 .on_conflict_do_nothing()
             )
+            connection.execute(
+                sa.update(repositories)
+                .where(
+                    repositories.c.repo_id == scope.repo_id,
+                    repositories.c.installation_id == scope.installation_id,
+                    repositories.c.owner == scope.owner,
+                    repositories.c.name == scope.name,
+                    repositories.c.public.is_(True),
+                    repositories.c.enabled.is_(True),
+                )
+                .values(hosted_ai_allowed=scope.hosted_ai_allowed)
+            )
         self.registered.set()
 
     def run(self):
@@ -113,6 +128,8 @@ class HostedRunner:
                         count = recover_deliveries(
                             self.github_app, self.engine, self.scope, self.number
                         )
+                        if self.scope.hosted_ai_allowed:
+                            self.poll_approvals()
                         logger.info("Webhook redeliveries requested: %d", count)
                     except (GitHubError, sa.exc.SQLAlchemyError) as error:
                         with self.condition:
@@ -132,6 +149,17 @@ class HostedRunner:
                 if not self.stopping:
                     self.condition.wait(timeout=10)
 
+    def poll_approvals(self):
+        """Recover recent approval comments without widening App webhook subscriptions."""
+        github = self.github_app.repo(self.scope)
+        since = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = github.api("GET", f"/issues/{self.number}/comments?per_page=30&since={since}")
+        for item in rows[:30]:
+            if (item.get("user") or {}).get("type") == "User" and approved_revision_pair(
+                item.get("body") or ""
+            ):
+                self.worker.queue.enqueue(self.scope, self.number, comment=item, command="review")
+
 
 def hosted_app():
     url = os.environ["REVIEWPILOT_DATABASE_URL"]
@@ -149,7 +177,10 @@ def hosted_app():
     owner, name = os.environ["REVIEWPILOT_SANDBOX"].split("/")
     if name != "reviewpilot-sandbox" or not COMPONENT.fullmatch(owner) or owner in {".", ".."}:
         raise RuntimeError("Hosted scope must be an explicitly configured public sandbox")
+    use_diagnostics = os.environ.get("REVIEWPILOT_DIAGNOSTICS") == "1"
     use_groq = os.environ.get("REVIEWPILOT_GROQ_FREE_VERIFIED") == "1"
+    if use_groq and not use_diagnostics:
+        raise RuntimeError("Hosted Groq is limited to diagnostic explanations")
     scope = Repository(
         int(os.environ["REVIEWPILOT_REPO_ID"]),
         int(os.environ["REVIEWPILOT_INSTALLATION_ID"]),
@@ -167,11 +198,15 @@ def hosted_app():
     engine = sa.create_engine(
         url, pool_pre_ping=True, pool_size=2, max_overflow=0, connect_args={"connect_timeout": 5}
     )
-    review = analyzer(SimpleNamespace(groq_free=False, synthetic_cart=True))
+    review = analyzer(
+        SimpleNamespace(
+            groq_free=False, synthetic_cart=not use_diagnostics, diagnostics=use_diagnostics
+        )
+    )
     if use_groq:
         provider = GroqFreeProvider(os.environ["GROQ_API_KEY"], verified_free_account=True)
         quota = PostgresQuota(
-            engine, Limits(tokens_day=int(os.environ.get("REVIEWPILOT_GROQ_DAILY_TOKENS", "70000")))
+            engine, Limits(requests_minute=2, requests_day=12, tokens_minute=4000, tokens_day=12000)
         )
         counter = offline_counter()
         if counter.unit != "o200k_harmony":
@@ -184,10 +219,19 @@ def hosted_app():
                 quota=quota,
                 counter=counter,
                 approved_public_source=repository.hosted_ai_allowed,
+                mode="diagnostics_ai",
+                diagnostic_rules=SANDBOX_AI_RULES,
+                diagnostic_ai_rules=SANDBOX_AI_RULES,
             )
             if report.reason in DEFER_SECONDS:
                 raise ReviewDeferred(report.reason, DEFER_SECONDS[report.reason])
             return report
 
-    runner = HostedRunner(engine, app, scope, number, Worker(Queue(engine), app, review))
+    runner = HostedRunner(
+        engine,
+        app,
+        scope,
+        number,
+        Worker(Queue(engine), app, review, require_review_approval=use_groq),
+    )
     return create_app(url, webhook_secret, runner=runner, recovery_token=token)

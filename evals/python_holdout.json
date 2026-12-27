@@ -1,0 +1,29 @@
+[
+  {
+    "id": "click-stdin-eof",
+    "repository": "pallets/click",
+    "fix": "93c6966eb3a575c2b600434d1cc9f4b3aee505ac",
+    "path": "src/click/testing.py",
+    "oracle": "Iteration of File('-') under CliRunner raises EOFError instead of ending normally, aborting the pipeline. In the fix only prompt input converts StopIteration to EOFError. tests/test_chain.py::test_pipeline asserts no exception and full expected output.",
+    "marker": "raise EOFError() from e",
+    "terms": ["eoferror", "abort"]
+  },
+  {
+    "id": "attrs-optional-validator-tuple",
+    "repository": "python-attrs/attrs",
+    "fix": "eccd966d80aff5196efc959316961cfa780439f9",
+    "path": "src/attr/validators.pyi",
+    "oracle": "The fixed-size one-element tuple annotation rejects two validators. The fixed variadic annotation accepts them. The new ValidatedOptionalOverTuple example supplies two validators. This is a stub-only type regression that the scoped detector is expected to abstain on.",
+    "marker": "| tuple[_ValidatorType[_T]]",
+    "terms": ["tuple", "validator"]
+  },
+  {
+    "id": "pluggy-falsy-unregister",
+    "repository": "pytest-dev/pluggy",
+    "fix": "44474dd303ede8f22db180ca0a74e255b1fcfb2e",
+    "path": "src/pluggy/_manager.py",
+    "oracle": "An object with __len__ returning zero is skipped by the truthiness check and remains in the registry after unregister. testing/test_pluginmanager.py::test_unregister_falsy_plugin asserts that the name is empty and can be reused.",
+    "marker": "if self._name2plugin.get(name):",
+    "terms": ["unregister", "falsy"]
+  }
+]

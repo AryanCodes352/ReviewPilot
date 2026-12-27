@@ -1,5 +1,12 @@
 # Evaluation report
 
+The evidence-first candidate has a separate development dataset, historical
+holdout, and checkpoint. [Scoped Python evaluation](python-evaluation.md)
+
+See the [accuracy debugging checkpoint](accuracy-debug.md) for the individual
+failure traces and the v0.4.0 candidate's frozen evaluation. The published
+v0.3.0 results below are preserved.
+
 ## v0.3.0 historical failure analysis
 
 - **Retrieval.** The frozen benchmark omitted every accepted anchor in 9 of 24

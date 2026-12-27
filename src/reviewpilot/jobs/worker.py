@@ -4,7 +4,7 @@ import time
 
 from reviewpilot.context.pipeline import build_context
 from reviewpilot.context.source import SourceError
-from reviewpilot.events import command_from_body
+from reviewpilot.events import approved_revision_pair, command_from_body
 from reviewpilot.github.client import GitHubError, PullSource
 from reviewpilot.github.render import (
     location,
@@ -51,10 +51,11 @@ def retry_delay(error, attempts: int) -> float:
 
 
 class Worker:
-    def __init__(self, queue, app, analyzer, *, source=PullSource):
+    def __init__(self, queue, app, analyzer, *, source=PullSource, require_review_approval=False):
         self.queue, self.app, self.analyzer, self.source = queue, app, analyzer, source
+        self.require_review_approval = require_review_approval
 
-    def _check_incoming(self, github, job) -> bool:
+    def _check_incoming(self, github, job, pull) -> bool:
         if not job.source_comment_id or not job.command_login or not job.command_user_id:
             return False
         group = "issues" if job.kind == "review" else "pulls"
@@ -74,6 +75,11 @@ class Worker:
             and user.get("login") == job.command_login
             and target_url == expected_url
             and command_from_body(item.get("body") or "") == job.kind
+            and (
+                not self.require_review_approval
+                or job.kind != "review"
+                or approved_revision_pair(item.get("body") or "") == (pull.head, pull.base)
+            )
             and (group == "issues" or item.get("in_reply_to_id") == job.root_comment_id)
             and github.maintainer(job.command_login, job.command_user_id)
         )
@@ -88,7 +94,7 @@ class Worker:
             if job.kind in {"explain", "fix"}:
                 raise ReplyRevisionChanged()
             raise Stale(job.kind in {"review", "review_pr"})
-        if job.kind != "review_pr" and not self._check_incoming(github, job):
+        if job.kind != "review_pr" and not self._check_incoming(github, job, current):
             raise Stale(False)
         self.queue.assert_current(job)
 
@@ -146,6 +152,8 @@ class Worker:
 
         source = self.source(github, job.number, pull)
         context = build_context(source)
+        if self.require_review_approval:
+            self._guard(github, job, pull)
         report = self.analyzer(context, job.repository)
         inline, rows = make_findings(context, report, source, self.queue.previous_threads(job))
         review_key = plan_key(*scope, "review", pull.head)
@@ -383,12 +391,15 @@ class Worker:
         self._update(job, op, "done", remote_id=remote["id"])
 
     def _process(self, job):
+        if self.require_review_approval and job.kind == "review_pr":
+            # Open and synchronize events cannot authorize model calls or publication.
+            raise Stale(False)
         github = self.app.repo(job.repository)
         github.check_installation()
         pull = github.pull(job.number)
         if pull.state != "open" or pull.draft and job.kind != "review":
             raise Stale(False)
-        if job.kind != "review_pr" and not self._check_incoming(github, job):
+        if job.kind != "review_pr" and not self._check_incoming(github, job, pull):
             raise Stale(False)
         pending = self.queue.intents(job)
         if not pending:

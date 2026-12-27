@@ -1,4 +1,5 @@
 from threading import Event
+from types import SimpleNamespace
 
 import pytest
 from conftest import INSTALLATION_ID, REPO_ID, SECRET
@@ -7,9 +8,34 @@ from test_ingestion import pr, send
 
 from reviewpilot.api import create_app
 from reviewpilot.github.client import Repository
+from reviewpilot.hosted import HostedRunner
+from reviewpilot.jobs.queue import Queue
 from reviewpilot.jobs.recovery import recover_deliveries
 from reviewpilot.review.provider import ModelRequest, Usage
 from reviewpilot.review.quota import Limits, PostgresQuota, QuotaError
+from reviewpilot.storage import jobs
+
+
+def test_hosted_comment_poll_picks_only_revision_approvals_without_duplicates(db):
+    scope = Repository(REPO_ID, INSTALLATION_ID, "sandbox", "demo", True)
+    queue = Queue(db)
+    user = {"type": "User", "id": 31, "login": "maintainer"}
+    approved = f"@reviewpilot review {'a' * 40} {'b' * 40}"
+
+    def request(method, path):
+        assert method == "GET" and path.startswith("/issues/7/comments?per_page=30&since=")
+        return [
+            {"id": 5, "user": user, "body": approved},
+            {"id": 6, "user": user, "body": "@reviewpilot review"},
+            {"id": 7, "user": dict(user, type="Bot"), "body": approved},
+        ]
+
+    app = SimpleNamespace(repo=lambda _scope: SimpleNamespace(api=request))
+    runner = HostedRunner(db, app, scope, 7, SimpleNamespace(queue=queue))
+    runner.poll_approvals()
+    runner.poll_approvals()
+    with db.connect() as connection:
+        assert connection.execute(jobs.select()).mappings().one()["source_comment_id"] == 5
 
 
 def test_postgres_quota_survives_worker_restart_and_persists_backpressure(db):

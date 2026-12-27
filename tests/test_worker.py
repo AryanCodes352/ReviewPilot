@@ -9,15 +9,20 @@ import sqlalchemy as sa
 from conftest import INSTALLATION_ID, REPO_ID
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from test_ingestion import send
+from test_context import FixtureSource
+from test_ingestion import pr, send
+from test_python_review import BASE as AMOUNT_BASE
+from test_python_review import CALLER, PATH
 
 from reviewpilot.context.diff import parse_patch
+from reviewpilot.context.source import FileChange, local_patch
 from reviewpilot.github.client import GitHubApp, GitHubError, Pull, Repository
 from reviewpilot.github.render import suggestion
 from reviewpilot.jobs.queue import LeaseLost, Queue
 from reviewpilot.jobs.worker import Worker
 from reviewpilot.review.engine import run_review
 from reviewpilot.review.fixture import FAKE_COUNTER, CartFixture, fake_fixture_provider
+from reviewpilot.review.provider import FakeProvider, ModelResponse, Usage
 from reviewpilot.storage import jobs, pr_leases, publications, threads
 
 HEAD, BASE = "a" * 40, "b" * 40
@@ -196,6 +201,71 @@ def test_comment_review_suggestion_sticky_update_and_revision_dedup(db, setup_wo
     assert "c" * 12 in github.summaries[0]["body"]
 
 
+def test_signed_python_review_publishes_exact_proof_once(client, setup_worker):
+    queue, github, _ = setup_worker
+
+    def source(_github, _number, pull):
+        head = AMOUNT_BASE.replace("3", "None")
+        result = FixtureSource(
+            {PATH: AMOUNT_BASE, "checkout.py": CALLER},
+            {PATH: head, "checkout.py": CALLER},
+            [[FileChange(PATH, PATH, local_patch(AMOUNT_BASE, head), 1, 1)]],
+        )
+        result.trees[pull.head] = result.trees[result.head]
+        result.trees[pull.base] = result.trees[result.merge_base]
+        result.head, result.merge_base = pull.head, pull.base
+        return result
+
+    def review(context, _repository):
+        return run_review(
+            context,
+            FakeProvider(ModelResponse('{"lead":"impact"}', Usage(10, 3))),
+            mode="python_ai",
+        )
+
+    worker = Worker(queue, github, review, source=source)
+    assert send(client, pr(), "scoped-python").status_code == 202
+    assert send(client, pr(), "scoped-python").status_code == 202
+    assert run(worker) == "done"
+    assert run(worker) is None
+    (inline,) = github.comments
+    assert (inline["path"], inline["line"], inline["side"]) == ("amount.py", 2, "RIGHT")
+    assert "Base returned 4" in inline["body"]
+    assert "Suggested fix" in inline["body"]
+    assert "checkout.py L4" in inline["body"]
+    assert len(github.summaries) == 1
+
+
+def test_signed_diagnostic_review_publishes_advice_without_an_executable_fix(client, setup_worker):
+    queue, github, _ = setup_worker
+    path, base, head = "total.py", "total = 1\nprint(total)\n", "total = 1\nprint(totla)\n"
+
+    class DiagnosticSource(FixtureSource):
+        merge_base, head = BASE, HEAD
+
+    def source(_github, _number, _pull):
+        return DiagnosticSource(
+            {path: base}, {path: head}, [[FileChange(path, path, local_patch(base, head), 1, 1)]]
+        )
+
+    def review(context, _repository):
+        response = ModelResponse(
+            '{"notes":[{"id":1,"explanation":"totla is undefined.",'
+            '"suggested_fix":"Change totla to the defined name total."}]}',
+            Usage(15, 5),
+        )
+        return run_review(context, FakeProvider(response), mode="diagnostics_ai")
+
+    worker = Worker(queue, github, review, source=source)
+    assert send(client, pr(), "diagnostic").status_code == 202
+    assert send(client, pr(), "diagnostic").status_code == 202
+    assert run(worker) == "done" and run(worker) is None
+    (item,) = github.comments
+    assert item["path"] == path and item["line"] == 2
+    assert "F821" in item["body"] and "Change totla" in item["body"]
+    assert chr(96) * 3 + "suggestion" not in item["body"]
+
+
 @pytest.mark.parametrize("endpoint", ["/pulls/7/reviews", "/issues/7/comments"])
 def test_lost_write_response_is_reconciled_after_worker_restart(db, setup_worker, endpoint):
     queue, github, worker = setup_worker
@@ -236,6 +306,53 @@ def test_changed_head_between_analysis_and_publication_is_superseded(db, setup_w
     assert {item["state"] for item in records(db, jobs)} == {"queued", "stale"}
     assert run(Worker(queue, github, analyzer, source=Source)) == "done"
     assert github.writes[0][2]["commit_id"] == "c" * 40
+
+
+@pytest.mark.parametrize(
+    ("kind", "body", "authorized", "valid"),
+    [
+        ("review_pr", None, True, False),
+        ("review", "@reviewpilot review", True, False),
+        ("review", f"@reviewpilot review {HEAD} {BASE}", False, False),
+        ("review", f"@reviewpilot review {'c' * 40} {BASE}", True, False),
+        ("review", f"@reviewpilot review {HEAD} {'c' * 40}", True, False),
+        ("review", f"@reviewpilot review {HEAD} {BASE}", True, True),
+    ],
+)
+def test_hosted_review_requires_maintainer_approval_for_exact_revisions(
+    client, setup_worker, kind, body, authorized, valid
+):
+    queue, github, _ = setup_worker
+    calls = []
+
+    def instrumented(context, repository):
+        calls.append(context.head)
+        return analyzer(context, repository)
+
+    worker = Worker(queue, github, instrumented, source=Source, require_review_approval=True)
+    github.authorized = authorized
+    if kind == "review_pr":
+        assert send(client, pr(), "auto-review").status_code == 202
+    else:
+        comment = {
+            "id": 501,
+            "user": USER,
+            "body": body,
+            "issue_url": f"https://api.github.com{github.prefix}/issues/7",
+        }
+        github.summaries.append(comment)
+        payload = {
+            "action": "created",
+            "installation": {"id": INSTALLATION_ID},
+            "repository": {"id": REPO_ID, "private": False},
+            "issue": {"number": 7, "pull_request": {"url": "https://api.github.com/example"}},
+            "comment": comment,
+            "sender": USER,
+        }
+        assert send(client, payload, "approval", "issue_comment").status_code == 202
+    assert run(worker) == ("done" if valid else "stale")
+    assert calls == ([HEAD] if valid else [])
+    assert bool(github.writes) is valid
 
 
 def test_exact_signed_reply_routes_once_and_checks_current_permissions(client, setup_worker):

@@ -84,13 +84,51 @@ def suggestion(data: dict, current) -> str | None:
 def make_findings(context, report, source, previous):
     excerpts = {
         (item.id, line): item
-        for stage in (context.budget.review, context.budget.critique)
-        for item in stage.evidence
+        for item in (
+            *context.budget.review.evidence,
+            *context.budget.critique.evidence,
+            *context.proof_evidence,
+        )
         for line in range(item.start, item.end + 1)
     }
     rows = []
     inline = []
     seen = set(previous)
+    for note in report.diagnostic_notes:
+        item = note.diagnostic
+        label = item.code.replace("pyright_", "Pyright ")
+        message = f"{label} · {item.message}"
+        if note.explanation:
+            message += f" AI explanation: {note.explanation}"
+        if note.suggested_fix:
+            message += f" Proposed fix for review: {note.suggested_fix}"
+        rows.append((f"{item.path} L{item.line}", message, 10))
+        if not item.inline or len(inline) >= 3:
+            continue
+        current = location(source, item.path)
+        if (
+            not current
+            or not current[0].anchor("RIGHT", item.line)
+            or current[1][item.line - 1] != item.quote
+        ):
+            continue
+        fingerprint = plan_key(item.code, item.path, item.line, item.quote, item.message)
+        if fingerprint in seen:
+            continue
+        inline.append(
+            {
+                "fingerprint": fingerprint,
+                "path": item.path,
+                "line": item.line,
+                "start": item.line,
+                "expected": [item.quote],
+                "replacement": [],
+                "details": text(message),
+                "test": "Run the same analyzer again and confirm the diagnostic is resolved.",
+                "title": text(f"{label} · Introduced diagnostic"),
+            }
+        )
+        seen.add(fingerprint)
     for accepted in report.findings:
         finding, anchor = accepted.finding, accepted.location
         references = tuple(
@@ -100,7 +138,12 @@ def make_findings(context, report, source, previous):
                 if (cite.evidence_id, cite.line) in excerpts
             )
         )
-        explanation = " ".join(map(text, (finding.code_path, finding.consequence)))
+        details = (finding.code_path, finding.consequence)
+        if accepted.explanation_lead == "impact":
+            details = details[::-1]
+        explanation = " ".join(map(text, details))
+        if accepted.suggested_fix:
+            explanation += " Suggested fix: " + text(accepted.suggested_fix)
         if references:
             explanation += " Evidence: " + ", ".join(map(text, references)) + "."
         rows.append((f"{anchor.path} L{anchor.line}", finding.title, accepted.confidence))
@@ -144,7 +187,10 @@ def make_findings(context, report, source, previous):
         )
         replacement = (
             [exact.replace("None", "0", 1)]
-            if numeric_use and prior_zero and exact.strip() == "return None"
+            if not accepted.suggested_fix
+            and numeric_use
+            and prior_zero
+            and exact.strip() == "return None"
             else []
         )
         data = {
@@ -190,10 +236,17 @@ def summary(report, rows, head):
             f"- {text(note.path)} · {text(note.code.replace('_', ' '))}" for note in notes
         ]
     if rows:
+        heading = (
+            "| Location | Diagnostic and guidance | Analyzer match |\n| --- | --- | --- |\n"
+            if report.diagnostic_notes
+            else "| Location | Finding | Confidence |\n| --- | --- | --- |\n"
+        )
         pieces.append(
-            "| Location | Finding | Confidence |\n| --- | --- | --- |\n"
+            heading
             + "\n".join(
-                f"| {text(path)} | {text(title)} | {confidence}/10 |"
+                f"| {text(path)} | {text(title)} | "
+                + ("New" if report.diagnostic_notes else f"{confidence}/10")
+                + " |"
                 for path, title, confidence in rows
             )
         )

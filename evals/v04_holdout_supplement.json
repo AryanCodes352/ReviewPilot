@@ -1,0 +1,3 @@
+[
+  ["click-shadowed-help-hint", "pallets/click", "1241abaed4e441582a21f4bf90c8482de02b92df", "When an application-defined option shadows --help, an error hint must advertise an available help spelling instead of the shadowed option."]
+]

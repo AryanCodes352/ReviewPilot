@@ -1,0 +1,12 @@
+[
+  ["click-default-map", "pallets/click", "3a3e0350b6a2ea3e799440d48e779acabcf44de9", "A string default_map value for a multi-value parameter needs the same splitting as the equivalent environment value. The change adds the split before parameter conversion."],
+  ["attrs-frozen-exception", "python-attrs/attrs", "ce89f5d11feb0805da9ed10bb165238cc959f1bb", "Frozen attribute exceptions must initialize the exception message instead of overriding args with a class attribute."],
+  ["pluggy-plugin-unregister", "pytest-dev/pluggy", "20d8143f127a4d7526dbbea441857b4b80ec8bdd", "When one plugin registers multiple implementations for the same hook, unregister must remove them all and get_hookcallers must report that hook once."],
+  ["click-version-distribution", "pallets/click", "bec59289d8cf9b9b4010642b2fee483e5f8eeefc", "Version lookup for an import name that differs from its distribution name should resolve the distribution, rather than rejecting the import name as not installed."],
+  ["attrs-cached-property-lookup", "python-attrs/attrs", "88e2896ca9351cd48711bd320571a832ae122cd5", "Slot classes with cached properties must preserve inherited attribute lookup and its AttributeError when no __getattr__ fallback exists."],
+  ["pluggy-atomic-registration", "pytest-dev/pluggy", "629246ad8a650049869c942f2bbe7466dd460d8d", "A plugin rejected while validating a later implementation must not leave a name or an earlier hook implementation registered."],
+  ["click-fish-completion", "pallets/click", "b7e5fd4cc7de70280eccd39f2bb956df617e5519", "The fish completion producer and consumer must share a response framing format. The old newline split breaks completion values or descriptions containing newlines."],
+  ["attrs-dynamic-annotations", "python-attrs/attrs", "edcaf04a4d6b1b92996de668af9f6fea266efba2", "make_class should expose the supplied attribute type annotations on the returned generated class."],
+  ["pluggy-stop-iteration-wrapper", "pytest-dev/pluggy", "3875ea55ce4949fc89d8875ed5ef7275d2d2f890", "When a wrapper receives StopIteration, a RuntimeError introduced by generator semantics must not escape in place of the original wrapped exception."],
+  ["click-readline-prompt", "pallets/click", "2468b70997a6ec27ced4b4867954c90da3f92075", "A non-Windows readline prompt must receive the full prompt string to compute cursor positions for backspacing and wraps."]
+]

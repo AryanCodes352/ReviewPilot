@@ -17,6 +17,17 @@ class Diagnostic:
     path: str
     line: int
     message: str
+    quote: str = ""
+    inline: bool = False
+
+
+def diagnostic(code, path, line, message, change, snapshot):
+    lines = snapshot.files[path].lines
+    if not 1 <= line <= len(lines):
+        raise ValueError("Analyzer returned a line outside its source snapshot")
+    return Diagnostic(
+        code, path, line, message, lines[line - 1], change.patch.anchor("RIGHT", line)
+    )
 
 
 def _run_ruff(paths):
@@ -90,8 +101,8 @@ def introduced_diagnostics(changes, base, head):
                 change = eligible[index]
                 if baseline[signature]:
                     baseline[signature] -= 1
-                elif change.patch.anchor("RIGHT", line):
-                    found.append(Diagnostic(code, change.new_path, line, message))
+                else:
+                    found.append(diagnostic(code, change.new_path, line, message, change, head))
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, UnicodeError):
         return (), True
     return tuple(sorted(found, key=lambda item: (item.path, item.line, item.code))), (

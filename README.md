@@ -2,20 +2,49 @@
 
 ReviewPilot is a scoped GitHub App prototype for reviewing Python pull requests. It verifies signed webhooks, queues work in PostgreSQL, retrieves changed functions and callers, and can post a comment review and one sticky summary on an explicitly approved public sandbox.
 
-**Status: research preview.** The v0.3.0 holdout completed four of six comparisons and recorded zero strictly correct bug reports. One finding located a bug with an incorrect explanation, and one falsely flagged a fix. Keep human review enabled and limit the App to the sandbox. [Evaluation report](docs/evaluation.md)
+**v0.4.0 diagnostic research preview.** The restricted hosted mode covers Ruff
+undefined names on one approved public sandbox PR. Maintainers approve an
+exact head and base revision before AI can run. Generated repair text is
+advisory. [Measured coverage](docs/diagnostic-coverage.md)
 
 ReviewPilot is available under the [MIT License](LICENSE).
+
+## Diagnostic review preview
+
+The diagnostic mode matched six diagnostic locations across three historical
+Click fixes and flagged none of the three paired controls. Those results
+cover Ruff undefined names and Pyright possibly unbound variables together.
+The hosted release is narrower. Only Ruff F821 is published, and only after
+maintainer approval. The earlier frozen general-review run correctly caught
+0/9 verified bugs and abstained on 19/20 comparisons. [Diagnostic evaluation](docs/diagnostic-coverage.md) · [Previous failures](docs/accuracy-debug.md)
+
+## Python evidence-first candidate
+
+The local candidate demonstrates concrete Python runtime regressions before it
+creates an inline finding. It checks a small subset of primitive expressions and
+direct imported calls across pinned base and head snapshots. Its findings show
+the changed line, the caller or base witness, the resulting exception, and a
+repair with a regression assertion. Ruff and Pyright diagnostics help prioritize
+verified findings. Insufficient evidence produces an explicit abstention.
+
+The deterministic reviewer caught all three synthetic development bugs and
+flagged none of their controls. It abstained on all six fresh historical
+comparisons. The general-review candidate is available for local evaluation.
+[Evaluation](docs/python-evaluation.md) · [Reproducible demo](docs/demo.md)
 
 [Architecture](docs/architecture.md) · [Evaluation report](docs/evaluation.md) · [Demo walkthrough](docs/demo.md) · [Interview notes](docs/interview.md) · [₹0 deployment runbook](docs/deployment.md) · [Release notes](docs/release.md)
 
 ## Preview deployment
 
-[v0.3.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.3.0) · [Sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/1) · [Render health](https://reviewpilot-preview.onrender.com/healthz)
+[v0.4.0 GitHub prerelease](https://github.com/AryanCodes352/ReviewPilot/releases/tag/v0.4.0) · [Diagnostic sandbox PR](https://github.com/AryanCodes352/reviewpilot-sandbox/pull/2) · [Render health](https://reviewpilot-preview.onrender.com/healthz)
 
 The ₹0 preview runs on Render Free with an isolated Neon Free database. Render
 can sleep on idle, and the hourly recovery workflow checks for missed sandbox
-deliveries. The hosted preview stays on the verified v0.2.0 deployment with
-scripted responses. v0.3.0 is available for local evaluation.
+deliveries. Hosted enablement is managed separately from the release. The
+diagnostic worker requires verified Free credentials and a maintainer comment
+`@reviewpilot-aryancodes352 review <head-sha> <base-sha>` on the configured PR.
+The host caps inference at 2 requests per minute, 12 requests per day and
+12,000 tokens per day. [Deployment runbook](docs/deployment.md)
 
 In the live cutover test, a deliberately missed sandbox delivery was recovered.
 The recovered and repeat deliveries both returned HTTP 202. Neon recorded one

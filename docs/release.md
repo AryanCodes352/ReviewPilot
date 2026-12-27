@@ -1,4 +1,29 @@
-# ReviewPilot v0.3.0 preview
+# ReviewPilot v0.4.0 diagnostic preview
+
+- Compare new Ruff and Pyright diagnostics against the pinned merge base.
+- Publish an exact inline comment when the reported line was added. Report
+  diagnostics on unchanged lines in the PR summary.
+- The hosted worker accepts only Ruff F821 on one approved public sandbox PR.
+  It requires a maintainer approval comment naming the current head and base
+  SHAs. Opening or updating a PR cannot trigger inference.
+- Groq repair guidance is advisory. PostgreSQL persists quotas across restarts.
+  Limits are 2 requests per minute, 12 per day, 4,000 tokens per minute and
+  12,000 tokens per day.
+- The limited evaluation matched 6/6 diagnostic locations across 3 Click bugs,
+  with 0/3 matched controls flagged. The earlier general reviewer caught 0/9
+  verified bugs in its frozen run. [Coverage and release limits](diagnostic-coverage.md)
+
+## Earlier general-review experiments
+
+- Added bounded, base/head verification for a subset of Python cross-file call
+  regressions, with explicit abstention and source-anchored repair guidance.
+- Added an optional Groq Free explanation step for verified findings, behind the
+  existing public-source approval and quota controls.
+- Preserved the previous benchmarks, including the frozen 0/9 strict recall
+  result. The fresh historical trial did not validate the scoped candidate for
+  hosted release. [Evaluation](python-evaluation.md)
+- The branch is ready for local inspection and demonstration. Publishing and
+  deployment require review and passing the documented validation gate.
 
 ReviewPilot is a scoped Python PR review prototype. It verifies GitHub App
 events, queues jobs in PostgreSQL, and uses diff and Python AST evidence to
@@ -33,7 +58,7 @@ Hosted inference remains disabled. The v0.2.0 Render and Neon deployment
 continues to serve the scripted sandbox.
 [Evaluation details](evaluation.md) · [Demo walkthrough](demo.md)
 
-## Publication checklist
+## v0.3.0 publication checklist
 
 - Scan the staged source for credentials before pushing to the public source
   repository. Keep the GitHub App installation limited to the separate demo repository.

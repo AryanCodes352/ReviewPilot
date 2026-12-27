@@ -33,3 +33,5 @@ services:
         sync: false
       - key: REVIEWPILOT_GROQ_FREE_VERIFIED
         value: "0"
+      - key: REVIEWPILOT_DIAGNOSTICS
+        value: "0"

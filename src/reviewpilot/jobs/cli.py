@@ -15,11 +15,12 @@ from reviewpilot.events import command_from_body
 from reviewpilot.github.client import COMPONENT, GitHubApp, GitHubError, Repository, request
 from reviewpilot.jobs.queue import Queue
 from reviewpilot.jobs.worker import Worker
+from reviewpilot.review.diagnostics import SANDBOX_AI_RULES, SANDBOX_RULES
 from reviewpilot.review.engine import run_review
 from reviewpilot.review.fixture import FAKE_COUNTER, fake_fixture_provider
 from reviewpilot.review.groq import GroqFreeProvider
 from reviewpilot.review.provider import FakeProvider, ModelResponse, ProviderError, Usage
-from reviewpilot.review.quota import Quota
+from reviewpilot.review.quota import Limits, Quota
 from reviewpilot.storage import repositories
 
 
@@ -40,16 +41,36 @@ def analyzer(args):
         if offline_counter().unit != "o200k_harmony":
             raise ValueError("Set the path to the local GPT-OSS vocabulary")
         provider.verify_model()
-        quota = Quota(Path(".local/groq-quota.sqlite3"))
+        quota = Quota(
+            Path(".local/groq-quota.sqlite3"),
+            Limits(tokens_day=int(os.environ.get("REVIEWPILOT_GROQ_DAILY_TOKENS", "70000"))),
+        )
 
         def review(context, repository):
+            mode = (
+                "diagnostics_ai"
+                if getattr(args, "diagnostics", False)
+                else "python_ai"
+                if getattr(args, "python", False)
+                else "legacy"
+            )
             return run_review(
-                context, provider, quota=quota, approved_public_source=repository.hosted_ai_allowed
+                context,
+                provider,
+                quota=quota,
+                approved_public_source=repository.hosted_ai_allowed,
+                mode=mode,
+                diagnostic_rules=SANDBOX_RULES if mode == "diagnostics_ai" else None,
+                diagnostic_ai_rules=SANDBOX_AI_RULES,
             )
 
         return review
 
     def review(context, _repository):
+        if getattr(args, "diagnostics", False):
+            return run_review(context, LocalReview(), mode="diagnostics")
+        if getattr(args, "python", False):
+            return run_review(context, LocalReview(), mode="python")
         evidence = {item.id: item for item in context.budget.review.evidence}
         matches = {
             item_id: (path, line, value)
@@ -120,6 +141,10 @@ def main():
     parser.add_argument("--poll-comments", action="store_true")
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--synthetic-cart", action="store_true")
+    parser.add_argument("--python", action="store_true", help="Use the scoped Python reviewer")
+    parser.add_argument(
+        "--diagnostics", action="store_true", help="Review new Ruff/Pyright diagnostics"
+    )
     parser.add_argument(
         "--groq-free",
         action="store_true",
@@ -139,6 +164,10 @@ def main():
         parser.error("--publish is required to consume or add jobs")
     if args.groq_free and args.synthetic_cart:
         parser.error("Choose one review provider")
+    if sum((args.diagnostics, args.python, args.synthetic_cart)) > 1:
+        parser.error("Choose a single review mode")
+    if args.diagnostics and args.groq_free and not os.environ.get("REVIEWPILOT_PYRIGHT_JS"):
+        parser.error("Install pinned Pyright before enabling sandbox diagnostic inference")
     try:
         app_id = os.environ.get("REVIEWPILOT_GITHUB_APP_ID")
         if not app_id:

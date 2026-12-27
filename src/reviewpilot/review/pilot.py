@@ -65,6 +65,7 @@ def prioritize(excerpts, targets):
         for ref in (
             target.definition,
             target.base_definition,
+            target.previous_region,
             *(ref for link in target.calls for ref in (link.caller, link.binding)),
             *target.dependencies,
             target.test,

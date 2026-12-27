@@ -112,9 +112,21 @@ class ThreadEvent(Envelope):
 
 
 def command_from_body(body: str) -> str | None:
+    if approved_revision_pair(body):
+        return "review"
     slug = os.environ.get("REVIEWPILOT_BOT_SLUG", "reviewpilot")
     match = re.fullmatch(rf"@{re.escape(slug)} (review|explain|fix)", body.strip(), re.IGNORECASE)
     return match[1].lower() if match else None
+
+
+def approved_revision_pair(body: str) -> tuple[str, str] | None:
+    slug = os.environ.get("REVIEWPILOT_BOT_SLUG", "reviewpilot")
+    match = re.fullmatch(
+        rf"@{re.escape(slug)} review ([0-9a-f]{{40}}) ([0-9a-f]{{40}})",
+        body.strip(),
+        re.IGNORECASE,
+    )
+    return (match[1].lower(), match[2].lower()) if match else None
 
 
 def parse_delivery(delivery_id: str, event: str, body: bytes) -> Delivery:

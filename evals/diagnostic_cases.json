@@ -1,0 +1,48 @@
+[
+  {
+    "id": "click-undefined-sys",
+    "repository": "pallets/click",
+    "fix": "efa6b4f4389d30aac7f1ce62dc08f3bbe5b331d6",
+    "scope": "restricted",
+    "rule": "F821",
+    "path": "tests/test_context.py",
+    "quote": "sys.exit(1)",
+    "oracle": "Two existing test lines reference sys without an import. The repair adds import sys."
+  },
+  {
+    "id": "click-dash-unbound",
+    "repository": "pallets/click",
+    "fix": "fab5356b61c4f5d91e5f75b972c2d6cd9c4ecc69",
+    "scope": "restricted",
+    "rule": "pyright_reportPossiblyUnboundVariable",
+    "path": "click/types.py",
+    "quote": "st.st_mode",
+    "oracle": "Dash can skip stat assignment. The repair moves the checks using st inside the branch that obtains it."
+  },
+  {
+    "id": "click-completion-unbound",
+    "repository": "pallets/click",
+    "fix": "dcdca58646df51f502dc96274b05cee74b57b545",
+    "scope": "restricted",
+    "rule": "pyright_reportPossiblyUnboundVariable",
+    "path": "src/click/shell_completion.py",
+    "quote": "sub_ctx",
+    "oracle": "A chained completion path can leave sub_ctx uninitialized before reading it. The fix initializes sub_ctx from ctx before the loop."
+  },
+  {
+    "id": "click-ctypes-platform",
+    "repository": "pallets/click",
+    "fix": "6fec395ea5c63db0a38c768c8c2d7d0c40ae1de4",
+    "scope": "outside_restricted",
+    "path": "src/click/_winconsole.py",
+    "oracle": "An Array instance annotation on a ctypes buffer type prompted a Pyright fix. This is outside the enabled undefined and unbound rules."
+  },
+  {
+    "id": "attrs-generated-init-with-default",
+    "repository": "python-attrs/attrs",
+    "fix": "09161fc9181bf94aa3bbc5509c663d736a9553dc",
+    "scope": "outside_restricted",
+    "path": "src/attr/_make.py",
+    "oracle": "Generated keyword-only pre-init source is malformed on the unfixed revision. A Pyright assignment report on the added attr.field witness in the repair is unrelated."
+  }
+]

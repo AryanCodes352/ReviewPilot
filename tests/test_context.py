@@ -142,6 +142,31 @@ def test_bounded_behavior_probe_reports_only_a_new_exception():
     assert not build_context(FixtureSource({path: before}, {path: unsupported}, diff)).probes
 
 
+def test_extracted_method_retrieves_prior_region_and_lexical_receiver():
+    path = "src/worker.py"
+    before = (
+        "class Worker:\n    def run(self, x):\n        if x < 0:\n"
+        "            return 0\n        return x + 1\n"
+    )
+    after = before.replace("def run(self, x):", "def _calculate(self, x):") + (
+        "\n    def run(self, x):\n        return self._calculate(x)\n"
+    )
+    source = FixtureSource(
+        {path: before}, {path: after}, [[FileChange(path, path, derive_patch=True)]]
+    )
+    result = build_context(source)
+    helper = next(
+        target for target in result.targets if target.qualified_name.endswith("._calculate")
+    )
+    evidence = {item.id: item for item in result.budget.review.evidence}
+    assert helper.base_definition is None
+    assert "return x + 1" in evidence[helper.previous_region].render()
+    assert any(
+        link.receiver and "self._calculate(x)" in evidence[link.caller].render()
+        for link in helper.calls
+    )
+
+
 @pytest.mark.skipif(not os.environ.get("REVIEWPILOT_PYRIGHT_JS"), reason="Pyright is optional")
 def test_pyright_finds_only_a_new_typed_return_error():
     path = "src/typed.py"

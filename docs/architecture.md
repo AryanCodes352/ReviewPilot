@@ -1,5 +1,39 @@
 # Architecture
 
+## Local Python candidate
+
+```mermaid
+flowchart LR
+    SHA[Pinned base and head blobs] --> DIFF[Verified patch and dependency graph]
+    DIFF --> STATIC[Ruff and Pyright diagnostics]
+    DIFF --> PROOF[Bounded AST base and head comparison]
+    PROOF -->|Unsupported or unchanged| ABSTAIN[Explicit abstention]
+    PROOF -->|Same input introduces an exception| FINDING[Verified finding and repair guidance]
+    STATIC -->|Prioritize matching locations| FINDING
+    FINDING -->|Approved public sandbox only| GROQ[Groq chooses explanation order]
+    FINDING --> WORKER[Sandbox worker]
+    GROQ --> WORKER
+    WORKER --> CHECK[Recheck patch, anchor and head before publication]
+```
+
+The cross-file verifier follows a direct import into an unchanged wrapper
+with one return statement and a literal positional call. It applies the
+base and head signatures and interprets a closed subset of AST operations on
+primitive values. The same caller must complete on base and raise a new
+`TypeError` on head. Receiver overrides, arbitrary calls, exception recovery,
+dynamic imports and unresolved binding are outside this proof. The single-function
+probe separately checks introduced arithmetic exceptions on bounded inputs.
+Exact source evidence comes from the verified snapshots.
+
+The model chooses whether the verified impact or root cause appears first in
+the top finding. Its response schema has two values. The model cannot create
+a finding, alter its evidence or repair, or veto a proof. This constrained use
+was chosen because the archived critic accepted a helper-level claim whose
+public caller compensated. The local worker exposes the candidate through
+`--python`. Existing hosted settings and the legacy research arms are separate.
+
+## Deployed preview
+
 ```mermaid
 flowchart LR
     GH[GitHub App] -->|Signed HTTPS event| API[FastAPI on Render Free]
